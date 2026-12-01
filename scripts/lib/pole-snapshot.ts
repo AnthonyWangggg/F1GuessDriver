@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { digest } from './model.js'
 import { asc, eq } from 'drizzle-orm'
-import { datasetVersions, driverStats, racePoles } from '@f1/database'
+import { datasetVersions, driverStats, importPages, racePoles } from '@f1/database'
 import type { Writer } from './runtime.js'
-import { loadInputs } from './snapshot.js'
+import { loadInputs, type SnapshotInputs } from './snapshot.js'
 import { snapshotIdentity } from './stats.js'
 
 export const POLE_ALGORITHM = 'p3.2-pole-snapshot-v1'
@@ -139,6 +139,36 @@ export function legacyStatsHash(rows: Record<string, unknown>[]) {
   )
 }
 
+export function frozenCatalogInputs(inputs: SnapshotInputs) {
+  const { statsAsOf, drivers, constructors, seasons, standings, aliases, teamAliases } = inputs
+  return { statsAsOf, drivers, constructors, seasons, standings, aliases, teamAliases }
+}
+
+export async function loadCertifiedInputs(
+  reader: Writer,
+  base: Pick<typeof datasetVersions.$inferSelect, 'version' | 'statsAsOf' | 'contentHash'>,
+) {
+  const current = await loadInputs(reader, base.statsAsOf)
+  const matches = (inputs: SnapshotInputs) =>
+    snapshotIdentity(base.statsAsOf, inputs).contentHash === base.contentHash
+  if (matches(current)) return current
+
+  // A later import may refresh catalog/standings rows that the original digest included.
+  // Race and result facts through the original cutoff must still match the certified input.
+  const archives = await reader
+    .select({ payload: importPages.payload })
+    .from(importPages)
+    .where(eq(importPages.endpoint, `certified-inputs/${base.version}`))
+  const keys = Object.keys(frozenCatalogInputs(current))
+  for (const { payload } of archives) {
+    if (Object.keys(payload).length !== keys.length || keys.some((key) => !(key in payload)))
+      continue
+    const reconstructed = { ...current, ...payload } as SnapshotInputs
+    if (matches(reconstructed)) return reconstructed
+  }
+  throw new Error('P1 input provenance changed')
+}
+
 export async function verifyPersistedPoleSnapshot(reader: Writer, version: string) {
   const audit = await readCurrentPoleAudit()
   const totals = certifyPoleTotals(audit)
@@ -152,9 +182,7 @@ export async function verifyPersistedPoleSnapshot(reader: Writer, version: strin
     .where(eq(datasetVersions.version, version))
   if (!base || base.validationStatus !== 'valid' || !metadata || metadata.rulesVersion !== 'v2')
     throw new Error('Certified snapshot metadata missing')
-  const inputs = await loadInputs(reader, audit.cutoff)
-  if (snapshotIdentity(audit.cutoff, inputs).contentHash !== base.contentHash)
-    throw new Error('P1 input provenance changed')
+  const inputs = await loadCertifiedInputs(reader, base)
   const old = await reader
     .select()
     .from(driverStats)

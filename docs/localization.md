@@ -1,5 +1,15 @@
 # 中文展示配置
 
+## 2026 年 11 月维护
+
+第二阶段修订为 `zh-2026-11-25-2`。新增 13 个已核实身份的中文显示名，数据来源、历史冲突及项目音译复核批次见 [第二阶段报告](DATA-UPDATE-STAGE-2-REPORT.md)。稳定 ID `hayje` 的规范公开英文名是 Boy Hayje。旧来源拼写仍作为完整搜索词保留，Brett Lunger 使用独立 ID 和记录。原始历史档案和赛果保留供旧快照校验。[F1 官方 1977 南非站发车表](https://www.formula1.com/en/results/1977/races/376/south-africa/starting-grid)
+
+配置修订 `zh-2026-11-25-1`。前后端统一按稳定车手 ID 读取展示名和中文搜索词。主目录 `packages/shared/src/localization-catalog.ts` 保留有来源的译名、旧拼写和搜索别名。`packages/shared/src/driver-transliterations.ts` 记录项目补录，优先级低于主目录。项目补录沿用简体中文和姓名分隔点，使用原名拼写及可核对的姓名读音，按 `transliteration` 标记。Jolpica 链接用于识别源车手，译名仍需人工复核。鲋子田宽、高原敬武、服部尚贵和野田英树核对了日文姓名并转为简体字。[丰田 GAZOO 档案](https://gazoo.com/feature/quiz/20/03/13/) · [Honda 赛车档案](https://www.honda-ml.co.jp/newsrelease/motegi/2011/07/0715_indyjapan.pdf)
+
+使用 `pnpm exec tsx scripts/audit-data-update.ts --as-of 2026-11-25 --output <未使用的本地私有路径>` 盘点全库，分开统计数据库的 `display_name_zh` 与应用实际中文展示。搜索仍按原始英文、项目别名及共享目录运作。逐人变更及待复核清单见 [11 月数据更新报告](DATA-UPDATE-REPORT-2026-11-25.md)。复核时按稳定 ID 编辑相应条目，确认中英文搜索，保留身份正确的地区变体。旧批量研究脚本用于生成研究候选，其输出需要和当前目录做差异审查。
+
+## 2026 年 10 月基线
+
 阶段 A 的配置位于 `packages/shared/src/localization-catalog.ts`，与历史统计、答案池、规则版本和已保存反馈完全独立。稳定 driverId / constructorId 不变，没有 Migration 或数据库更新。
 
 配置修订 `zh-2026-10-16-2`。首轮 519 人候选经收尾审查撤回 12 人，现收录 507 人中文名、277 人英文回退；784 人资格、三难度及历史统计不变。214 个 constructor 中 139 个已有中文展示名，其余 75 个保留英文。国籍仍使用既有标准代码及中文映射，不据出生地或国旗推断身份。

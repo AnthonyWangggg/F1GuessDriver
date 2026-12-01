@@ -30,6 +30,7 @@ main(async () => {
           .orderBy(drivers.id)
           .then((rows) => rows.map((row) => row.driver)),
         constructors: await tx.select().from(constructors).orderBy(constructors.id),
+        driverIds: await tx.select({ id: drivers.id }).from(drivers),
         protectedSnapshots: createHash('sha256')
           .update(
             JSON.stringify({
@@ -60,7 +61,7 @@ main(async () => {
       if (before.protectedSnapshots !== result.protectedSnapshots)
         throw new Error('Protected snapshot contents changed')
     }
-    const ids = new Set(result.drivers.map((d) => d.id))
+    const ids = new Set(result.driverIds.map((d) => d.id))
     const constructorIds = new Set(result.constructors.map((c) => c.id))
     if (
       Object.keys(DRIVER_LOCALIZATIONS).some((id) => !ids.has(id)) ||
@@ -74,11 +75,16 @@ main(async () => {
       catalogSha256: createHash('sha256')
         .update(await readFile('packages/shared/src/localization-catalog.ts'))
         .digest('hex'),
+      transliterationsSha256: createHash('sha256')
+        .update(await readFile('packages/shared/src/driver-transliterations.ts'))
+        .digest('hex'),
       drivers: result.drivers.map((d) => ({
         driverId: d.id,
         englishName: `${d.givenName} ${d.familyName}`,
         localization: DRIVER_LOCALIZATIONS[d.id] ?? null,
-        reviewRequired: DRIVER_LOCALIZATIONS[d.id]?.status === 'community',
+        reviewRequired: ['community', 'transliteration'].includes(
+          DRIVER_LOCALIZATIONS[d.id]?.status ?? '',
+        ),
         reason: DRIVER_LOCALIZATIONS[d.id]
           ? null
           : 'No verified Chinese label from exact existing identity; use English',

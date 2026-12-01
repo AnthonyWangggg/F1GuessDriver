@@ -1,4 +1,4 @@
-Driver Guess Chinese display names — zh-2026-10-16-2
+Driver Guess Chinese display names — zh-2026-11-25-2
 
 Chinese display names are separate from driver identity and historical statistics.
 Names may vary by region. A Chinese label is not a claim of an official translation.
@@ -26,7 +26,7 @@ regional spellings or project-selected abbreviations and are not necessarily off
 The project's software licence does not relicense third-party rights or historical data.
 
 Closeout review withdrew 12 ambiguous/conflicting labels and revised 19 preferred names.
-507 of 784 eligible drivers have Chinese display names; 277 retain English fallback.
+That October revision covered 507 of 784 eligible drivers.
 Mainland spelling facts for 17 names were checked against the community driver list:
 https://zh.wikipedia.org/zh-cn/一级方程式赛车车手列表
 Only name facts and source links are retained, not article prose, tables or statistics.
@@ -34,3 +34,16 @@ The published names 基米·安东内利 and 贝尔曼 were checked against Xinh
 https://www.xinhuanet.com/sports/20260317/93d6df0bf7d444bd9f7a77cb5b08c98b/c.html
 https://www.xinhuanet.com/politics/20260819/9b4c0a0994f84c709cfb497dcc9e7b87/c.html
 No news text, photography, or publication licence is reproduced or granted.
+
+The 25 November revision cleans up seven display labels using their existing
+identity and source records. Historical search spellings are retained.
+It also adds the names of Ryo Hirakawa, Ayumu Iwasa and Rafael Camara from
+Japanese and Chinese motorsport sources.
+Project transliterations in packages/shared/src/driver-transliterations.ts use
+existing Jolpica driver identities and original names. These spellings are
+project suggestions and may be revised after independent review.
+
+The second November revision restores 13 driver labels after checking the
+relevant race archives and fixed F1DB identities. F1 results identify Boy Hayje
+and Brett Lunger as separate drivers. The project keeps the original source
+records for provenance. Porsche Newsroom supplies the spelling 罗杰·潘世奇.

@@ -13,6 +13,10 @@
 
 ## 逐文件分类
 
+R21 整改候选使用固定发行 [F1DB v2026.21.0](https://github.com/f1db/f1db/releases/tag/v2026.21.0)，Git commit 为 `9dbbb9f67dc5fa3d499061efb56d24aa4f1e261d`。R17–R21 的赛事分类、发车和积分源于该发行的 YAML，署名 F1DB contributors，遵守 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 并保留[该发行许可证原文](https://github.com/f1db/f1db/blob/v2026.21.0/LICENSE)。变换包括内部车手及车队身份映射、比赛状态标准化、正式起步和游戏统计派生。公开范围为游戏中按需返回的车手显示与搜索、统计、猜测反馈以及终局车队阶段。原始分类库、审核文件和备份保留私有。F1DB 许可的范围以许可方可授予的权利为限。
+
+授予杆位来自英语维基百科贡献者的五个固定条目，采用逐站获授车手事实，保留[条目与署名链接](../apps/web/public/sources.html)。[Wikimedia 使用条款](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)及 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)适用于原文的相应权利。候选输入未复制文章文字、图表或图片。FIA 拉斯维加斯报道为事实交叉核验出处。两个来源分别记录其权利范围，历史 Jolpica 数据仍受非商业和相应改编许可条件约束。
+
 完整的路径、内容摘要、来源和理由见 [data-publication.json](licenses/data-publication.json)。`original-config` 表示本项目独立编写的配置/选取表达，不宣称对第三方姓名、事实、标识或商标拥有独占权；`attributed-resource` 表示保留出处的素材/说明。两者仍需所有者确认最终文件清单。`local-only` 不进入公开候选或生产服务包。
 
 | 本地文件类别                                                                      | 本轮处理与原因                                                                                                     |

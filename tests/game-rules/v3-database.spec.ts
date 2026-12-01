@@ -18,7 +18,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const publication = JSON.parse(await readFile('reports/p3.3/publication.json', 'utf8')) as {
         version: string
       }
-      let app = buildApp({ legacyIdentityFixture: true, database: db.db, chooseIndex: () => 0 })
+      let app = buildApp({
+        legacyIdentityFixture: true,
+        database: db.db,
+        datasetVersion: publication.version,
+        chooseIndex: () => 0,
+      })
       const headers = { 'sec-fetch-site': 'same-origin', 'x-f1-game-contract': 'v3' }
       try {
         const [metadata] = await db.db
@@ -67,7 +72,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             await unavailable.close()
           }
         }
-        const options = (await app.inject({ url: '/api/game-options' })).json()
+        const options = (
+          await app.inject({ url: `/api/game-options?version=${publication.version}` })
+        ).json()
+        expect(options.datasetVersion).toBe(publication.version)
         expect(options.modes.map((m: { answerCount: number }) => m.answerCount)).toEqual([
           100, 254, 784,
         ])

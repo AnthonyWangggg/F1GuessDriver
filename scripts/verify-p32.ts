@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { datasetVersions, racePoles, races } from '@f1/database'
 import { main, withDatabase } from './lib/runtime.js'
 import { verifyPersistedPoleSnapshot } from './lib/pole-snapshot.js'
@@ -22,6 +22,8 @@ main(() =>
         for (const id of [legacy, modern])
           assert.equal(versions.find((v) => v.version === id)?.validationStatus, 'valid')
         const stats = verified.stats.filter((s) => s.eligible)
+        const auditId = versions.find((v) => v.version === modern)?.poleAuditId
+        assert(auditId)
         assert.equal(stats.length, 784)
         assert.equal(stats.filter((s) => s.polePositions === 0).length, 675)
         assert.equal(stats.filter((s) => s.polePositions! > 0).length, 109)
@@ -33,7 +35,7 @@ main(() =>
           .select({ season: races.season, driverId: racePoles.driverId })
           .from(racePoles)
           .innerJoin(races, eq(races.id, racePoles.raceId))
-          .where(eq(races.isIndy500, true))
+          .where(and(eq(races.isIndy500, true), eq(racePoles.auditId, auditId)))
         assert.equal(indy.length, 11)
         assert.deepEqual(
           indy.map((r) => r.season).sort(),
