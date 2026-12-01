@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import bootstrap
+import operations
 import first_prod as fp
 import install_first_prod as installer
 import release as ops
@@ -209,13 +210,15 @@ class FirstProdTests(unittest.TestCase):
         with patch.object(ops.os,'geteuid',return_value=0,create=True),patch.object(ops,'config',return_value=CFG),\
              patch.object(ops,'locked',side_effect=locked),patch.object(fp,'plan',side_effect=lambda *a:events.append('approval') or self.value),\
              patch.object(fp,'execute',side_effect=lambda *a:events.append('execute') or {}),contextlib.redirect_stdout(io.StringIO()):
-            fp.main(['prepare-prod',PLAN_SHA])
+            fp.main(['prepare-prod','prod',PLAN_SHA])
         self.assertEqual(events,['lock','approval','execute','unlock'])
 
     def test_release_prod_blocked_during_first_lifecycle_stg_unaffected(self):
         with patch.object(ops.os,'geteuid',return_value=0,create=True),patch.object(ops,'config',return_value=CFG),\
-             patch.object(ops,'locked',return_value=contextlib.nullcontext()),patch.object(ops,'check_target') as target:
-            with self.assertRaisesRegex(RuntimeError,'not publicly verified'):ops.main(['prod',fp.VERSION])
+             patch.object(ops,'locked',return_value=contextlib.nullcontext()),patch.object(ops,'check_target') as target,\
+             patch.object(operations,'trusted_record',side_effect=ops.load):
+            with self.assertRaisesRegex(RuntimeError,'lifecycle'):
+                ops.main(['promote','prod',fp.VERSION,'a'*32,'20261201T080000Z-12345678'])
             target.assert_not_called()
 
     def proof_files(self):
@@ -274,7 +277,7 @@ class FirstProdTests(unittest.TestCase):
     def test_lock_contention_has_no_side_effects(self):
         with patch.object(ops.os,'geteuid',return_value=0,create=True),patch.object(ops,'config',return_value=CFG),\
              patch.object(ops,'locked',side_effect=RuntimeError('Another deployment holds lock')),patch.object(fp,'execute') as execute:
-            with self.assertRaisesRegex(RuntimeError,'holds lock'):fp.main(['cutover',PLAN_SHA])
+            with self.assertRaisesRegex(RuntimeError,'holds lock'):fp.main(['cutover','prod',PLAN_SHA])
             execute.assert_not_called()
 
     def test_interrupted_recovery_rejects_candidate_or_internal_dependency_drift(self):
@@ -352,7 +355,7 @@ class FirstProdTests(unittest.TestCase):
         self.assertNotIn('apply',compatible.call_args.kwargs)
         self.assertEqual(activate.call_args.args[1:3],('prod',fp.VERSION))
         self.assertIn('smoke_fn',activate.call_args.kwargs)
-        self.assertIn('smoke_fn',recover.call_args.kwargs)
+        recover.assert_not_called()
 
     def test_probe_uses_verified_loopback_https_and_no_cookie_on_read_only_repeat(self):
         calls=[]
@@ -382,9 +385,9 @@ class FirstProdTests(unittest.TestCase):
              patch.object(ops,'locked',return_value=contextlib.nullcontext()),patch.object(ops,'check_target') as target,\
              patch.object(ops,'recover'),patch.object(ops,'build',return_value=fp.VERSION) as build,\
              patch.object(ops,'verify',return_value=(self.root,{})),patch.object(ops,'compatible'),patch.object(ops,'activate') as activate:
-            ops.main(['stg',fp.COMMIT,fp.LOCK,'0'*64])
-        target.assert_called_once_with(CFG,'stg');build.assert_called_once()
-        self.assertEqual(activate.call_args.args[1],'stg')
+            ops.main(['build','stg',fp.COMMIT,fp.LOCK,'0'*64])
+        target.assert_not_called();build.assert_called_once_with(CFG,fp.COMMIT,fp.LOCK,'0'*64)
+        activate.assert_not_called()
 
     def test_installer_is_narrow_idempotent_and_refuses_drift(self):
         source=self.root/'tools';source.mkdir()

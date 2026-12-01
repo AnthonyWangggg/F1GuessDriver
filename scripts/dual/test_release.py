@@ -17,6 +17,7 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 import bootstrap
+import operations
 import release as ops
 
 REPO = Path(__file__).resolve().parents[2]
@@ -99,26 +100,30 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(len(receipts), 2)
 
     def test_prod_requires_stg_receipt_before_compatibility_or_backup(self):
-        with patch.object(ops.os, "geteuid", return_value=0, create=True), patch.object(
-            ops, "config", return_value=CONFIG
-        ), patch.object(ops, "locked", return_value=contextlib.nullcontext()), patch.object(
-            ops, "check_target"
-        ), patch.object(ops, "verify", return_value=(Path("."), {"sha256": "b" * 64})), patch.object(
-            ops, "backup"
-        ) as backup:
-            ops.save(self.root / "accepted" / (NEW + ".json"), {
-                "result": "PASS", "environment": "stg", "version": NEW, "sha256": "c" * 64,
-            })
+        cfg = {**CONFIG, "nodeVersion": "24.22.1", "nodeSha256": "e" * 64}
+        manifest = {"commit": NEW.split("-")[0], "sha256": NEW.split("-")[1],
+                    "sourceSha256": "c" * 64, "lockSha256": "d" * 64,
+                    "node": cfg["nodeVersion"], "nodeSha256": cfg["nodeSha256"],
+                    "pnpm": "11.25.0", "buildStrategy": "f" * 64}
+        independent = {"release": NEW, "manifestSha256": "a" * 64, **manifest,
+                       "sourceReview": "PASS", "publication": "PASS"}
+        bad_receipt = {"environment": "stg", "result": "PASS", "version": NEW, "sha256": "c" * 64,
+                       "manifestSha256": "a" * 64, "businessSmoke": "PASS"}
+        with patch.object(ops, "verify", return_value=(Path("."), manifest)), patch.object(
+                ops, "digest", return_value="a" * 64), patch.object(
+                ops, "build_strategy", return_value="f" * 64), patch.object(
+                ops, "publication_ready"), patch.object(
+                operations, "trusted_record", side_effect=[independent, bad_receipt]):
             with self.assertRaisesRegex(RuntimeError, "Exact artifact"):
-                ops.main(["prod", NEW])
-            backup.assert_not_called()
+                operations.artifact(cfg, NEW, True, True)
 
     def test_only_approved_additive_schema_supports_rollback(self):
         old = self.make_runtime(OLD, ["CREATE TABLE game;"])
         new = self.make_runtime(NEW, ["CREATE TABLE game;", "ALTER TABLE public.game ADD COLUMN note text;"])
         old_journal = ops.journal(old)
         new_journal = ops.journal(new)
-        with patch.object(ops, "live_journal", return_value=new_journal):
+        with patch.object(ops, "live_journal", return_value=new_journal), \
+                patch.object(operations, "trusted_record", side_effect=ops.load):
             with self.assertRaisesRegex(RuntimeError, "Rollback blocked"):
                 ops.compatible(CONFIG, "prod", OLD, old, NEW, rollback=True)
             ops.save(ops.ETC / "migrations" / f"prod-{NEW}.json", {
@@ -127,7 +132,7 @@ class DeploymentTests(unittest.TestCase):
             ops.compatible(CONFIG, "prod", OLD, old, NEW, rollback=True)
         with patch.object(ops, "live_journal", side_effect=[old_journal, new_journal]), patch.object(
             ops, "sql", return_value=""
-        ) as sql:
+        ) as sql, patch.object(operations, "trusted_record", side_effect=ops.load):
             ops.compatible(CONFIG, "prod", NEW, new, OLD, apply=True)
             self.assertIn("SET LOCAL ROLE f1dg3_prod_owner;", sql.call_args.args[2])
         unsafe = new / "packages/database/migrations/0001_test.sql"
@@ -140,7 +145,7 @@ class DeploymentTests(unittest.TestCase):
         path.mkdir()
         (path / "runtime.tar.gz").write_bytes(b"corrupt archive")
         ops.save(path / "manifest.json", {"version": NEW, "sha256": "b" * 64})
-        with patch.object(ops, "run") as command:
+        with patch.object(ops, "run") as command, patch.object(operations, "secure", side_effect=lambda p, **_: p):
             with self.assertRaisesRegex(RuntimeError, "Artifact SHA256 mismatch"):
                 ops.verify(NEW)
             command.assert_not_called()
@@ -151,7 +156,7 @@ class DeploymentTests(unittest.TestCase):
         ), patch.object(ops, "locked", return_value=contextlib.nullcontext()), patch.object(
             bootstrap, "install_dirs"
         ) as install:
-            bootstrap.main(["prepare-stg"])
+            bootstrap.main(["prepare","stg"])
             install.assert_called_once_with(("stg",))
 
 
@@ -169,7 +174,8 @@ class PostgreSQLRehearsal(unittest.TestCase):
         )
         try:
             url = f"http://127.0.0.1:{port}"
-            for _ in range(40):
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
                 self.assertIsNone(server.poll(), "HTTP process exited")
                 try:
                     with urlopen(url + "/api/health", timeout=2) as response:
@@ -177,6 +183,8 @@ class PostgreSQLRehearsal(unittest.TestCase):
                     break
                 except URLError:
                     time.sleep(0.25)
+            else:
+                self.fail("Isolated application did not listen within 90 seconds")
             for path in ("/api/runtime-readiness", "/api/v3/quick/options", "/api/v3/modes/session"):
                 with urlopen(url + path, timeout=5) as response:
                     self.assertEqual(response.status, 200)
@@ -208,8 +216,11 @@ class PostgreSQLRehearsal(unittest.TestCase):
                 f"host all {admin} 127.0.0.1/32 trust\nhost all all 127.0.0.1/32 scram-sha-256\n"
             )
             try:
+                listen = f"-h 127.0.0.1 -p {port}"
+                if os.name != "nt":
+                    listen += " -c unix_socket_directories=''"
                 pg_run("pg_ctl", "-D", str(data), "-l", str(root / "postgres.log"),
-                       "-o", f"-h 127.0.0.1 -p {port}", "-w", "start")
+                       "-o", listen, "-w", "start")
                 cfg = {"pgPort": port}
                 for env in ops.ENVIRONMENTS:
                     cfg[env] = {"domain": f"{env}.example.test", "port": 3000 if env == "prod" else 3100,
