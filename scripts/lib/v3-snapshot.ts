@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { asc, eq, lte } from 'drizzle-orm'
+import { eq, lte } from 'drizzle-orm'
 import {
   datasetVersions,
   driverStats,
@@ -16,6 +16,9 @@ import { V3_NUMERIC_THRESHOLDS } from '../../apps/server/src/game/v3-config.js'
 import { snapshotAttributesSchema } from '@f1/shared'
 export const V3_BASE = 'f1-2026-10-08-2190d6c32d9f664f'
 export const V3_ALGORITHM = 'p3.3-reviewed-representation-timeline-v1'
+const byDriverId = (a: { driverId: string }, b: { driverId: string }) =>
+  a.driverId.localeCompare(b.driverId, 'en')
+
 export async function v3Inputs(reader: Writer) {
   const verified = await verifyPersistedPoleSnapshot(reader, V3_BASE)
   const [base] = await reader
@@ -42,8 +45,8 @@ export async function v3Inputs(reader: Writer) {
     .from(raceResults)
     .innerJoin(races, eq(races.id, raceResults.raceId))
     .where(lte(races.raceDate, base.statsAsOf))
-    .orderBy(asc(raceResults.id))
-  const rows = verified.stats
+  events.sort((a, b) => a.resultId.localeCompare(b.resultId, 'en'))
+  const rows = verified.stats.sort(byDriverId)
   const timelines = rows
     .filter((r) => r.eligible)
     .map((r) => {
@@ -108,17 +111,15 @@ export async function verifyV3Snapshot(reader: Writer, version: string) {
     .select()
     .from(driverStats)
     .where(eq(driverStats.datasetVersion, version))
-    .orderBy(asc(driverStats.driverId))
+  rows.sort(byDriverId)
   if (digest(rows.map((r) => ({ ...r, datasetVersion: V3_BASE }))) !== digest(expected.rows))
     throw new Error('V3 copied metrics changed')
   const actual = await reader
     .select()
     .from(driverCareerTimelines)
     .where(eq(driverCareerTimelines.datasetVersion, version))
-    .orderBy(asc(driverCareerTimelines.driverId))
-  const expectedRows = expected.timelines
-    .map((t) => ({ ...t, datasetVersion: version }))
-    .sort((a, b) => a.driverId.localeCompare(b.driverId, 'en'))
+  actual.sort(byDriverId)
+  const expectedRows = expected.timelines.map((t) => ({ ...t, datasetVersion: version }))
   if (digest(actual) !== digest(expectedRows)) throw new Error('V3 timeline evidence changed')
   return { ...expected, stats: rows }
 }

@@ -21,15 +21,32 @@ import {
 } from './stats.js'
 import type { Writer, Db } from './runtime.js'
 
+const compareEnglish = new Intl.Collator('en').compare
+const comparePinyin = new Intl.Collator('zh-CN-u-co-pinyin').compare
+const hanPrefix = /^\p{Script=Han}/u
+
+function compareDriverAlias(left: string, right: string) {
+  const leftIsHan = hanPrefix.test(left)
+  const rightIsHan = hanPrefix.test(right)
+  return (
+    Number(leftIsHan) - Number(rightIsHan) ||
+    (leftIsHan ? comparePinyin : compareEnglish)(left, right)
+  )
+}
+
 export async function loadInputs(db: Writer, statsAsOf: string) {
   const year = Number(statsAsOf.slice(0, 4))
-  const driverRows = await db.select().from(drivers).orderBy(asc(drivers.id))
-  const constructorRows = await db.select().from(constructors).orderBy(asc(constructors.id))
+  // Preserve the certified input order on both the original DEV and Linux databases.
+  const driverRows = await db.select().from(drivers)
+  const constructorRows = await db
+    .select()
+    .from(constructors)
+    .orderBy(sql`${constructors.id} COLLATE "C"`)
   const raceRows = await db
     .select()
     .from(races)
     .where(lte(races.raceDate, statsAsOf))
-    .orderBy(asc(races.id))
+    .orderBy(sql`${races.id} COLLATE "C"`)
   const resultRows = await db
     .select({
       result: raceResults,
@@ -40,34 +57,34 @@ export async function loadInputs(db: Writer, statsAsOf: string) {
     .from(raceResults)
     .innerJoin(races, eq(races.id, raceResults.raceId))
     .where(lte(races.raceDate, statsAsOf))
-    .orderBy(asc(raceResults.id))
   const seasonRows = await db
     .select()
     .from(seasons)
     .where(lte(seasons.year, year))
     .orderBy(asc(seasons.year))
-  const standingRows = await db
-    .select()
-    .from(driverSeasons)
-    .where(lte(driverSeasons.season, year))
-    .orderBy(asc(driverSeasons.season), asc(driverSeasons.driverId))
-  const aliases = await db
-    .select()
-    .from(driverAliases)
-    .orderBy(asc(driverAliases.driverId), asc(driverAliases.normalized))
+  const standingRows = await db.select().from(driverSeasons).where(lte(driverSeasons.season, year))
+  const aliases = await db.select().from(driverAliases)
   const teamAliases = await db
     .select()
     .from(constructorAliases)
-    .orderBy(asc(constructorAliases.constructorId), asc(constructorAliases.normalized))
+    .orderBy(
+      sql`${constructorAliases.constructorId} COLLATE "C"`,
+      sql`${constructorAliases.normalized} COLLATE "C"`,
+    )
   return {
     statsAsOf,
-    drivers: driverRows,
+    drivers: driverRows.sort((a, b) => compareEnglish(a.id, b.id)),
     constructors: constructorRows,
     races: raceRows,
-    results: resultRows,
+    results: resultRows.sort((a, b) => compareEnglish(a.result.id, b.result.id)),
     seasons: seasonRows,
-    standings: standingRows,
-    aliases,
+    standings: standingRows.sort(
+      (a, b) => a.season - b.season || compareEnglish(a.driverId, b.driverId),
+    ),
+    aliases: aliases.sort(
+      (a, b) =>
+        compareEnglish(a.driverId, b.driverId) || compareDriverAlias(a.normalized, b.normalized),
+    ),
     teamAliases,
   }
 }

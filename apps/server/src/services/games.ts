@@ -21,7 +21,7 @@ import {
   answerProfileSchema,
   type Difficulty,
   type PublicDriver,
-  localizedDriverName,
+  DRIVER_LOCALIZATIONS,
   localizedDriverMatches,
   normalizeDisplaySearch,
 } from '@f1/shared'
@@ -39,13 +39,14 @@ const normalize = (value: string) =>
     .toLocaleLowerCase('en')
     .replace(/[·.\s_-]+/g, ' ')
     .trim()
-export function publicDriver(row: typeof drivers.$inferSelect): PublicDriver {
+export function publicDriver(row: PublicDriver): PublicDriver {
+  const localization = DRIVER_LOCALIZATIONS[row.id]
   return publicDriverSchema.parse({
     id: row.id,
     externalId: row.externalId,
-    givenName: row.givenName,
-    familyName: row.familyName,
-    displayNameZh: localizedDriverName(row.id) ?? row.displayNameZh,
+    givenName: localization?.englishName?.givenName ?? row.givenName,
+    familyName: localization?.englishName?.familyName ?? row.familyName,
+    displayNameZh: localization?.name ?? row.displayNameZh,
   })
 }
 export class GameService {
@@ -379,10 +380,7 @@ export class GameService {
         return {
           datasetVersion: metadata.version,
           statsAsOf: metadata.statsAsOf,
-          drivers: matches.map((row) => ({
-            ...row,
-            displayNameZh: localizedDriverName(row.id) ?? row.displayNameZh,
-          })),
+          drivers: matches.map(publicDriver),
         }
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },

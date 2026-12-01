@@ -1,7 +1,131 @@
 // Factual display labels only. See docs/localization.md for provenance and limitations.
 export const LOCALIZATION_CATALOG = {
-  revision: 'zh-2026-10-16-2',
+  revision: 'zh-2026-11-25-2',
   drivers: {
+    'jolpica:driver:fushida': {
+      name: '鲋子田宽',
+      aliases: ['鮒子田寛'],
+      source: 'https://gazoo.com/feature/quiz/20/03/13/',
+      status: 'source-attested',
+      identity: 'https://gazoo.com/feature/quiz/20/03/13/',
+    },
+    'jolpica:driver:hattori': {
+      name: '服部尚贵',
+      aliases: ['服部尚貴'],
+      source: 'https://www.honda-ml.co.jp/newsrelease/motegi/2011/07/0715_indyjapan.pdf',
+      status: 'source-attested',
+      identity: 'https://www.honda-ml.co.jp/newsrelease/motegi/2011/07/0715_indyjapan.pdf',
+    },
+    'jolpica:driver:noda': {
+      name: '野田英树',
+      aliases: ['野田英樹'],
+      source: 'https://motorsport-japan.com/legenddrivers/member.html',
+      status: 'source-attested',
+      identity: 'https://www.oldracingcars.com/driver/Hideki_Noda',
+    },
+    'jolpica:driver:takahara': {
+      name: '高原敬武',
+      aliases: [],
+      source: 'https://gazoo.com/feature/quiz/20/03/13/',
+      status: 'source-attested',
+      identity: 'https://gazoo.com/feature/quiz/20/03/13/',
+    },
+    'jolpica:driver:ader': {
+      name: '沃尔特·阿德尔',
+      aliases: ['沃尔特·阿德'],
+      source:
+        'https://www.indianapolismotorspeedway.com/events/indy500/history/historical-stats/driver-stats/drivers/walt-ader',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:alliot': {
+      name: '菲利普·阿利奥',
+      aliases: ['菲利普·阿里奥托'],
+      source: 'https://www.mclaren.com/racing/heritage/formula-1/drivers/philippe-alliot/',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:bailey': {
+      name: '朱利安·贝利',
+      aliases: [],
+      source: 'https://zh.wikipedia.org/zh-cn/一级方程式赛车车手列表',
+      status: 'community',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:biondetti': {
+      name: '克莱门特·比翁代蒂',
+      aliases: [],
+      source: 'https://www.oldracingcars.com/f1/results/1950/italy/',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:brooks': {
+      name: '托尼·布鲁克斯',
+      aliases: [],
+      source: 'https://zh.wikipedia.org/wiki/托尼·布鲁克斯',
+      status: 'community',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:claes': {
+      name: '约翰尼·克拉斯',
+      aliases: [],
+      source: 'https://www.oldracingcars.com/driver/Johnny_Claes',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:eaton': {
+      name: '乔治·伊顿',
+      aliases: [],
+      source: 'https://www.oldracingcars.com/driver/George_Eaton',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:faulkner': {
+      name: '沃尔特·福克纳',
+      aliases: ['沃特·福克纳'],
+      source:
+        'https://www.indianapolismotorspeedway.com/events/indy500/history/historical-stats/driver-stats/drivers/walt-faulkner',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:gardner': {
+      name: '弗兰克·加德纳',
+      aliases: [],
+      source:
+        'https://www.motorsportmagazine.com/archive/article/march-2008/84/lunch-frank-gardner/',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:hayje': {
+      name: '博伊·海耶',
+      aliases: ['Boy Lunger', 'Johan Hayje', '博伊·哈耶'],
+      source: 'https://www.formula1.com/en/results/1977/races/376/south-africa/starting-grid',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+      englishName: { givenName: 'Boy', familyName: 'Hayje' },
+    },
+    'jolpica:driver:marimon': {
+      name: '奥诺弗雷·马里蒙',
+      aliases: [],
+      source: 'https://www.oldracingcars.com/driver/Onofre_Marimon',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:penske': {
+      name: '罗杰·潘世奇',
+      aliases: ['罗杰·潘斯克', '罗杰·彭斯克', '罗杰·彭斯基'],
+      source:
+        'https://newsroom.porsche.com/zh/2025/product/cn-porsche-963-rsp-one-off-car-handover-roger-penske-40325.html',
+      status: 'source-attested',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
+    'jolpica:driver:trevor_taylor': {
+      name: '特雷弗·泰勒',
+      aliases: [],
+      source: 'https://www.formula1.com/en/results/1962/drivers/TRETAY01/trevor-taylor',
+      status: 'transliteration',
+      identity: 'https://github.com/f1db/f1db/releases/tag/v2026.16.0',
+    },
     'jolpica:driver:abecassis': {
       name: '乔治·阿贝卡西斯',
       aliases: ['乔治·阿贝卡西斯'],
@@ -224,6 +348,13 @@ export const LOCALIZATION_CATALOG = {
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Manny_Ayulo',
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Manny_Ayulo',
+    },
+    'jolpica:driver:ayumu_iwasa': {
+      name: '岩佐步梦',
+      aliases: ['岩佐歩夢', '岩佐'],
+      source: 'https://superformula.net/sf3/driver/24818/',
+      status: 'source-attested',
+      identity: 'https://superformula.net/sf3/driver/24818/',
     },
     'jolpica:driver:badoer': {
       name: '卢卡·巴多尔',
@@ -1770,8 +1901,8 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Eddie_Irvine',
     },
     'jolpica:driver:irwin': {
-      name: '克里斯·欧文 (赛车手)',
-      aliases: ['克里斯·歐文 (賽車手)'],
+      name: '克里斯·欧文',
+      aliases: ['克里斯·歐文', '克里斯·歐文 (賽車手)'],
       source: 'https://www.wikidata.org/wiki/Q515506',
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Chris_Irwin',
@@ -2481,7 +2612,7 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Roberto_Mieres',
     },
     'jolpica:driver:miles': {
-      name: '约翰·迈尔斯（赛车手）',
+      name: '约翰·迈尔斯',
       aliases: ['约翰·迈尔斯（赛车手）'],
       source: 'https://www.wikidata.org/wiki/Q172189',
       status: 'community',
@@ -2910,7 +3041,7 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Pietro_Fittipaldi',
     },
     'jolpica:driver:pietsch': {
-      name: '皮亚兹；皮希',
+      name: '保罗·皮奇',
       aliases: ['保罗·皮奇', '保羅·皮希', '皮亚兹；皮希'],
       source: 'https://www.wikidata.org/wiki/Q60886',
       status: 'community',
@@ -3037,6 +3168,13 @@ export const LOCALIZATION_CATALOG = {
       identity: 'http://en.wikipedia.org/wiki/Ian_Raby',
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Ian_Raby',
     },
+    'jolpica:driver:rafael_camara': {
+      name: '拉斐尔·卡马拉',
+      aliases: ['卡马拉'],
+      source: 'https://www.ttplus.cn/publish/app/data/2026/11/23/711373/os_news.html',
+      status: 'source-attested',
+      identity: 'https://www.formula1.com/en/drivers/rafael-camara',
+    },
     'jolpica:driver:rahal': {
       name: '鲍比·拉哈尔',
       aliases: ['鲍比·拉哈尔'],
@@ -3142,8 +3280,8 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Peter_Revson',
     },
     'jolpica:driver:ricardo_rodriguez': {
-      name: '里卡多·罗德里格斯 (赛车手)',
-      aliases: ['里卡多·羅德里格斯 (賽車手)'],
+      name: '里卡多·罗德里格斯',
+      aliases: ['里卡多·羅德里格斯', '里卡多·羅德里格斯 (賽車手)'],
       source: 'https://www.wikidata.org/wiki/Q171766',
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Ricardo_Rodr%C3%ADguez_(Formula_One)',
@@ -3174,8 +3312,8 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Richard_Robarts',
     },
     'jolpica:driver:rodriguez': {
-      name: '佩德罗··罗德里格斯 (赛车手)',
-      aliases: ['佩德羅··羅德里格斯 (賽車手)'],
+      name: '佩德罗·罗德里格斯',
+      aliases: ['佩德羅·羅德里格斯', '佩德羅··羅德里格斯 (賽車手)'],
       source: 'https://www.wikidata.org/wiki/Q171452',
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Pedro_Rodr%C3%ADguez_(racing_driver)',
@@ -3276,6 +3414,13 @@ export const LOCALIZATION_CATALOG = {
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Peter_Ryan_(driver)',
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Peter_Ryan_%28racing_driver%29',
+    },
+    'jolpica:driver:ryo_hirakawa': {
+      name: '平川亮',
+      aliases: ['平川'],
+      source: 'https://www.as-web.jp/f1/1369380',
+      status: 'source-attested',
+      identity: 'https://www.as-web.jp/f1/1369380',
     },
     'jolpica:driver:sachs': {
       name: '艾迪·萨克斯',
@@ -3695,7 +3840,7 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Piero_Taruffi',
     },
     'jolpica:driver:taylor': {
-      name: '约翰·泰勒 (赛车手)',
+      name: '约翰·泰勒',
       aliases: ['约翰·泰勒', '约翰·泰勒 (赛车手)'],
       source: 'https://www.wikidata.org/wiki/Q171774',
       status: 'community',
@@ -3711,8 +3856,8 @@ export const LOCALIZATION_CATALOG = {
       resolvedIdentity: 'https://en.wikipedia.org/wiki/Mike_Thackwell',
     },
     'jolpica:driver:thompson': {
-      name: '埃里克·汤普森 (赛车手)',
-      aliases: ['埃里克·湯普森 (賽車手)'],
+      name: '埃里克·汤普森',
+      aliases: ['埃里克·湯普森', '埃里克·湯普森 (賽車手)'],
       source: 'https://www.wikidata.org/wiki/Q172439',
       status: 'community',
       identity: 'http://en.wikipedia.org/wiki/Eric_Thompson_(racing_driver)',
