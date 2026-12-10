@@ -10,7 +10,7 @@ import uuid
 import first_prod as fp
 import release as ops
 
-MODULES = ('first_prod.py', 'release.py', 'bootstrap.py', 'first_prod_rebind.py', 'first_prod_smoke.py')
+MODULES = ('first_prod.py', 'release.py', 'operations.py', 'bootstrap.py', 'first_prod_rebind.py', 'first_prod_smoke.py')
 ACTIONS = ('rebind-plan', 'recover-rebind', 'abort-rebind', 'reopen-internal')
 
 

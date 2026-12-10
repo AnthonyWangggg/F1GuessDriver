@@ -1,17 +1,31 @@
 # 日常部署与维护
 
-STG 与 PROD 独立运行。发布前核对审查过的提交、宿主机身份和回退目标。部署客户端使用 `F1_DEPLOY_HOST`、`F1_DEPLOY_KNOWN_HOSTS` 和 `F1_DEPLOY_SSH_KEY`。真实配置由维护者在本地管理。
+M01-D 宿主机验收前，新控制器命令仅用于隔离演练。发布顺序见 [开发上线流程](development-release-workflow.md)。
 
-```text
-pnpm deploy stg
-pnpm deploy prod <STG版本>
-pnpm deploy rollback
+日常 Codex 为每个环境选用专属受限 SSH 执行身份，通过 `F1_DEPLOY_HOST`、`F1_DEPLOY_KNOWN_HOSTS` 和 `F1_DEPLOY_SSH_KEY` 使用对应配置。严格校验主机密钥。所有者经独立管理通道审批。STG 浏览器使用获准的本机访问或独立受限隧道，部署身份禁止转发。
+
+```sh
+pnpm run deploy status stg
+pnpm run deploy source stg "$COMMIT"
+pnpm run deploy build stg "$COMMIT"
+pnpm run deploy plan stg promote "$RELEASE" "$STG_OP" -
+pnpm run deploy promote stg "$RELEASE" "$STG_OP" -
+pnpm run deploy smoke-write stg "$RELEASE" "$SMOKE_OP" -
 ```
 
-1. `stg` 默认构建干净工作树的 HEAD。记录完整 STG 版本 ID，确认就绪检查和应用冒烟结果。
-2. `prod` 晋升已验收的同一 Linux 制品。核对生产备份及隔离恢复回执、迁移审批和 STG 验收记录，保留发布回执。
-3. `rollback` 请求回退到控制器记录的版本。若数据库迁移日志不兼容，先在独立 PostgreSQL 恢复备份，核对摘要、目标版本及备份后的写入，再另行批准数据切换。
+独立审核者根据 `source` 输出登记构建来源并审核封存制品。验收方私下保存 `smoke-write` 返回的 JSON。审批者通过独立管理通道复核 `version`、`manifestSha256`、`dataset`、`businessSmoke` 和封存回执。
 
-日常发布从现有双环境开始。首次初始化及故障恢复证据由维护者另行保管。版本和回执留存的自动清理以及证书自动维护仍待验证。检查应用或反向代理故障时，结合受影响环境的服务日志、发布回执和就绪探针定位。
+切换到 PROD 受限执行身份，使用独立操作创建备份，再以返回的备份回执 ID 为同一制品生成晋升计划。
 
-控制器模板及本地测试见 [部署工具](../../deploy/dual/README.md)。数据库维护参考 [备份恢复](../production.md)。
+```sh
+pnpm run deploy status prod
+pnpm run deploy plan prod backup "$ACTIVE_RELEASE" "$BACKUP_OP" - > backup-plan.json
+# 独立审批者核准备份后执行下一行。
+pnpm run deploy backup prod "$ACTIVE_RELEASE" "$BACKUP_OP" -
+pnpm run deploy plan prod promote "$RELEASE" "$PROD_OP" "$BACKUP_ID" > promote-plan.json
+# 独立审批者核准晋升后执行下一行。
+pnpm run deploy promote prod "$RELEASE" "$PROD_OP" "$BACKUP_ID"
+pnpm run deploy status prod
+```
+
+审批者复查实际计划，将原始 JSON 封装为 `request` 并绑定 `executor`、`approver` 与带时区的 `expiresAt`。独立管理员安装 root 独占的限时批准文件。备份创建和晋升分别审批，详情见 [维护快速入口](maintenance-quickstart.md)。实际 PROD 验收后复核 PR 与运行内容，再合并 `main`。异常见 [回退手册](rollback-runbook.md)，完整门禁见 [发布清单](release-checklist.md)。

@@ -1,0 +1,14 @@
+# Validate with visudo -cf before any approved installation.
+# Neither execution identity may hold an unrestricted SSH key or belong to an administrative group.
+Cmnd_Alias F1_DUAL_STG = /usr/local/sbin/f1-dual-release status stg, \
+    /usr/local/sbin/f1-dual-release plan stg *, /usr/local/sbin/f1-dual-release build stg *, \
+    /usr/local/sbin/f1-dual-release promote stg *, /usr/local/sbin/f1-dual-release rollback stg *, \
+    /usr/local/sbin/f1-dual-release recover stg *, /usr/local/sbin/f1-dual-release pin stg *, \
+    /usr/local/sbin/f1-dual-release backup stg *, /usr/local/sbin/f1-dual-release smoke-write stg *
+Cmnd_Alias F1_DUAL_PROD = /usr/local/sbin/f1-dual-release status prod, \
+    /usr/local/sbin/f1-dual-release plan prod *, /usr/local/sbin/f1-dual-release promote prod *, \
+    /usr/local/sbin/f1-dual-release rollback prod *, /usr/local/sbin/f1-dual-release recover prod *, \
+    /usr/local/sbin/f1-dual-release pin prod *, /usr/local/sbin/f1-dual-release backup prod *
+Defaults:f1release-stg,f1release-prod env_reset
+f1release-stg ALL=(root) NOPASSWD: NOSETENV: F1_DUAL_STG
+f1release-prod ALL=(root) NOPASSWD: NOSETENV: F1_DUAL_PROD

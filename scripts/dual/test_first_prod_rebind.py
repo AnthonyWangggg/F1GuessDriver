@@ -198,12 +198,12 @@ class RebindTests(unittest.TestCase):
         def lock():events.append('lock');yield;events.append('unlock')
         with patch.object(ops.os,'geteuid',return_value=0,create=True),patch.object(ops,'locked',side_effect=lock),\
              patch.object(rb,'rebind',side_effect=lambda *args:events.append('rebind') or {}),contextlib.redirect_stdout(io.StringIO()):
-            fp.main(['rebind-plan',self.expected])
+            fp.main(['rebind-plan','prod',self.expected])
         self.assertEqual(events,['lock','rebind','unlock'])
         before=self.snapshot()
         with patch.object(ops.os,'geteuid',return_value=0,create=True),\
              patch.object(ops,'locked',side_effect=RuntimeError('deployment locked')):
-            with self.assertRaisesRegex(RuntimeError,'locked'):fp.main(['rebind-plan',self.expected])
+            with self.assertRaisesRegex(RuntimeError,'locked'):fp.main(['rebind-plan','prod',self.expected])
         self.assertEqual(before,self.snapshot())
 
     def test_reopen_unpublished_ready_allows_fresh_rebind_without_restart_or_new_init(self):

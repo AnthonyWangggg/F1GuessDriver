@@ -14,7 +14,7 @@ BEFORE = {
     'first_prod.py': 'c7df8d39fef3c0056e9fc4dd0a80a8da771ec3501b5b015641ca93afe5875187',
 }
 UPGRADES = {'first_prod.py': {'273b3ea36c4b358b1baab26ecab4cfa62b70ab2ddde1729de9ec8989aa1cc278'}}
-FILES = ('first_prod.py', 'release.py', 'bootstrap.py', 'first_prod_rebind.py', 'first_prod_smoke.py')
+FILES = ('first_prod.py', 'release.py', 'operations.py', 'bootstrap.py', 'first_prod_rebind.py', 'first_prod_smoke.py')
 WRAPPER = b'#!/bin/sh\nexec /usr/bin/python3 -EsB /usr/local/lib/f1-dual/first_prod.py "$@"\n'
 
 
@@ -91,9 +91,9 @@ def install(expected):
 def main(args):
     if args == ['--digest']:
         print(bundle_digest(contents())); return
-    ops.require(len(args) == 2 and args[0] == '--apply' and ops.HEX.fullmatch(args[1]), 'Use --digest | --apply BUNDLE_SHA')
+    ops.require(len(args) == 3 and args[:2] == ['--apply', 'prod'] and ops.HEX.fullmatch(args[2]), 'Use --digest | --apply prod BUNDLE_SHA')
     ops.require(os.geteuid() == 0, 'Administrator only')
-    with ops.locked(): install(args[1])
+    with ops.locked(): install(args[2])
     print('First-PROD controller installed; no services or runtime configuration changed.')
 
 

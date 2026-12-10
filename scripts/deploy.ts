@@ -19,6 +19,8 @@ import { createHost, sealedPath } from './lib/rolling-host.js'
 
 const [action = 'dry-run', requested = 'auto', id, expectedManifestSha, ...extra] =
   process.argv.slice(2)
+if (['deploy', 'verify', 'rollback'].includes(action))
+  throw new Error('Legacy rolling host operations are retired. Use the explicit dual controller.')
 if (process.getuid?.() === 0 && !['deploy', 'verify', 'rollback'].includes(action))
   throw new Error('Root controller accepts only deploy, verify and rollback')
 if (

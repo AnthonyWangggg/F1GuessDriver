@@ -274,42 +274,33 @@ def enable_edge(cfg, env):
 
 def main(args):
     if args == ["--help"] or not args:
-        print("bootstrap: prepare-stg | build COMMIT LOCK_SHA SOURCE_SHA | init ENV RELEASE BRIDGE_SHA POINTS_APPROVAL | activate-stg RELEASE | edge ENV | backup-old INVENTORY_SHA | isolate-old MANIFEST_SHA RELEASE")
+        print("bootstrap: prepare stg | build stg COMMIT LOCK_SHA SOURCE_SHA | init stg RELEASE BRIDGE_SHA POINTS_APPROVAL | edge stg")
         return
+    action, *values = args
+    lengths = {"prepare": 1, "build": 4, "init": 4, "edge": 1}
+    ops.require(action in lengths and len(values) == lengths[action] and values[0] == "stg",
+                "Bootstrap requires an explicitly scoped STG invocation")
+    if action == "build":
+        commit, lock, source = values[1:]
+        ops.require(re.fullmatch(r"[a-f0-9]{40}", commit) and ops.HEX.fullmatch(lock) and ops.HEX.fullmatch(source),
+                    "Invalid build source identifiers")
+    elif action == "init":
+        ops.version(values[1])
+        ops.require(ops.HEX.fullmatch(values[2]), "Invalid bridge archive digest")
     ops.require(os.geteuid() == 0, "Bootstrap is an administrator operation")
     cfg = ops.config()
-    if args in (["prepare"], ["prepare-stg"]):
+    if args == ["prepare", "stg"]:
         ops.ROOT.mkdir(mode=0o755, exist_ok=True)
         with ops.locked():
-            install_dirs(("stg",) if args == ["prepare-stg"] else ops.ENVIRONMENTS)
+            install_dirs(("stg",))
         return
     with ops.locked():
-        action, *values = args
-        if action == "build" and len(values) == 3:
-            print(ops.build(cfg, *values))
-        elif action == "init" and len(values) == 4 and values[0] in ops.ENVIRONMENTS:
+        if action == "build":
+            print(ops.build(cfg, *values[1:]))
+        elif action == "init":
             initialize(cfg, *values)
-        elif action == "activate-stg" and len(values) == 1:
-            release, = values
-            ops.check_target(cfg, "stg")
-            ops.recover(cfg, "stg")
-            runtime, _ = ops.verify(release)
-            old = ops.active("stg")
-            ops.compatible(cfg, "stg", release, runtime, old.get("version"), apply=True)
-            ops.activate(cfg, "stg", release, old, None, action)
-            ops.service("stg", "restart")
-            ops.smoke(cfg, "stg", release)
-            print(json.dumps({"status": "STG_RESTART_SMOKE_PASS", "version": release}))
-        elif action == "edge" and len(values) == 1 and values[0] in ops.ENVIRONMENTS:
+        elif action == "edge":
             enable_edge(cfg, *values)
-        elif action == "isolate-old" and len(values) == 2:
-            from isolate import isolate_old
-            isolate_old(cfg, *values)
-        elif action == "backup-old" and len(values) == 1:
-            from isolate import backup_old
-            backup_old(cfg, *values)
-        else:
-            raise RuntimeError("Invalid bootstrap invocation")
 
 
 if __name__ == "__main__":

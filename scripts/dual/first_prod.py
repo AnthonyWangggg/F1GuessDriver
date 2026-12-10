@@ -464,7 +464,6 @@ def activate_internal(cfg):
     ops.check_target(cfg, 'prod')
     ops.compatible(cfg, 'prod', VERSION, runtime)
     smoke = lambda c, e, r: probe(c, True, True)
-    ops.recover(cfg, 'prod', smoke_fn=smoke)
     old = ops.active('prod')
     ops.require(not old or old.get('version') == VERSION, 'Cannot adopt a different PROD')
     if old.get('version') == VERSION:
@@ -598,7 +597,8 @@ def execute(cfg, value, expected, action):
             target = Path(prior)
             ops.require(target.parent == home() and re.fullmatch(r'generation-[a-f0-9]{32}', target.name) and
                         private_json(target / 'receipt.json').get('version') == VERSION, 'Unknown internal recovery target')
-        artifact(); ops.check_target(cfg, 'prod')
+        runtime = artifact(); ops.check_target(cfg, 'prod')
+        ops.compatible(cfg, 'prod', VERSION, runtime)
         ops.recover(cfg, 'prod', smoke_fn=lambda c,e,r: probe(c,True,True))
         reduced = {k:v for k,v in s.items() if k not in ('internalAcceptance','internalVerifiedAt')}
         return save_state(reduced, 'INTERNAL_EDGE')
@@ -634,20 +634,27 @@ def execute(cfg, value, expected, action):
 
 def main(args):
     if args == ['--help']:
-        print('f1-dual-first-prod ACTION PLAN_SHA256 | status')
+        print('f1-dual-first-prod ACTION prod PLAN_SHA256 | status prod')
         return
     ops.require(os.geteuid() == 0, 'Administrator only')
+    ops.require(len(args) >= 2 and args[1] == 'prod', 'Specify prod explicitly')
+    args = args[:1] + args[2:]
     ops.require(args in (['status'], ['rebind-identity']) or
-                (len(args) == 2 and args[0] in ACTIONS + BINDING_ACTIONS), 'Invalid first-PROD invocation')
+                (len(args) == 2 and args[0] in ACTIONS + BINDING_ACTIONS and ops.HEX.fullmatch(args[1])),
+                'Invalid first-PROD invocation')
     cfg = ops.config()
-    with ops.locked():  # Same nonblocking flock as STG/release/bootstrap/rollback.
-        if args == ['status']:
-            print(json.dumps({'state': state(), 'pending': (home() / 'edge-pending.json').exists(),
-                              'rebindPending': (home() / 'plan-rebind-pending.json').exists()}))
-        elif args == ['rebind-identity']:
-            from first_prod_rebind import identity_digest, controller_bundle
-            print(json.dumps({'identitySha256':identity_digest(cfg),'controllerBundleSha256':controller_bundle()}))
-        elif args[0] in BINDING_ACTIONS:
+    if args == ['status']:
+        print(json.dumps({'phase': state().get('phase'), 'pending': (home() / 'edge-pending.json').exists(),
+                          'rebindPending': (home() / 'plan-rebind-pending.json').exists()}))
+        return
+    if args == ['rebind-identity']:
+        from first_prod_rebind import identity_digest, controller_bundle
+        print(json.dumps({'identitySha256':identity_digest(cfg),'controllerBundleSha256':controller_bundle()}))
+        return
+    with ops.locked():
+        ops.require(state().get('phase') != 'PUBLIC_VERIFIED',
+                    'First-PROD entry is closed after public verification')
+        if args[0] in BINDING_ACTIONS:
             from first_prod_rebind import rebind, reopen
             print(json.dumps(reopen(cfg,args[1]) if args[0]=='reopen-internal' else rebind(cfg,args[1],args[0])))
         else:

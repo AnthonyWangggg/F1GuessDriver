@@ -7,28 +7,50 @@ import { pipeline } from 'node:stream/promises'
 
 const git = (...args) => execFileSync('git', args, { maxBuffer: 32 * 1024 * 1024 })
 const bootstrap = process.env.npm_lifecycle_event === 'deploy:bootstrap'
-const usage = bootstrap
-  ? 'pnpm deploy:bootstrap build <commit>'
-  : 'pnpm deploy stg [<commit>] | prod <version> | rollback | status'
-const [action, arg, ...rest] = process.argv.slice(2)
-if (!action || action === '--help' || (!bootstrap && action === 'deploy' && !arg)) {
+const usage = [
+  'pnpm deploy source stg [COMMIT] (local source hashes only)',
+  'pnpm deploy build stg [COMMIT]',
+  'pnpm deploy status ENV',
+  'pnpm deploy ACTION ENV RELEASE [DATASET] OPERATION BACKUP_ID_OR_DASH',
+  'pnpm deploy plan ENV ACTION RELEASE [DATASET] OPERATION BACKUP_ID_OR_DASH',
+  'ENV is stg or prod. DATASET is required only for pin.',
+].join('\n')
+const [action, environment, ...args] = process.argv.slice(2)
+if (!action || action === '--help') {
   console.log(usage)
   process.exit(0)
 }
-if (
-  rest.length ||
-  !(bootstrap ? ['build'] : ['stg', 'prod', 'rollback', 'status']).includes(action) ||
-  (bootstrap && !arg) ||
-  (action === 'prod' && !/^[a-f0-9]{40}-[a-f0-9]{64}$/.test(arg ?? '')) ||
-  (['rollback', 'status'].includes(action) && arg) ||
-  (['stg', 'build'].includes(action) && arg && !/^[a-f0-9]{40}$/.test(arg))
-)
+if (!['stg', 'prod'].includes(environment) || (bootstrap && action !== 'build'))
   throw new Error(usage)
+if (action === 'build' || action === 'source') {
+  if (environment !== 'stg' || args.length > 1 || (args.length && !/^[a-f0-9]{40}$/.test(args[0])))
+    throw new Error(usage)
+} else if (action === 'status') {
+  if (args.length) throw new Error(usage)
+} else {
+  const [command, ...values] = action === 'plan' ? args : [action, ...args]
+  const [release, ...options] = values
+  const dataset = command === 'pin' ? options.shift() : undefined
+  const [operation, backup] = options
+  if (
+    !['promote', 'rollback', 'recover', 'pin', 'backup', 'smoke-write'].includes(command) ||
+    (command === 'smoke-write' && environment !== 'stg') ||
+    !/^[a-f0-9]{40}-[a-f0-9]{64}$/.test(release ?? '') ||
+    (command === 'pin' && !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(dataset ?? '')) ||
+    options.length !== 2 ||
+    !/^[a-f0-9]{32}$/.test(operation ?? '') ||
+    !/^(?:-|[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8})$/.test(backup ?? '')
+  )
+    throw new Error(usage)
+}
 
 const host = process.env.F1_DEPLOY_HOST
 const knownHosts = process.env.F1_DEPLOY_KNOWN_HOSTS
 const key = process.env.F1_DEPLOY_SSH_KEY
-if (!/^\w[\w.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(host ?? '') || !knownHosts || !key)
+if (
+  action !== 'source' &&
+  (!/^\w[\w.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(host ?? '') || !knownHosts || !key)
+)
   throw new Error('Set F1_DEPLOY_HOST, F1_DEPLOY_KNOWN_HOSTS and F1_DEPLOY_SSH_KEY')
 if (/["\r\n]/.test(knownHosts)) throw new Error('Invalid pinned known_hosts path')
 
@@ -75,9 +97,10 @@ const ssh = async (args, archive) => {
   for (const result of results) if (result.status === 'rejected') throw result.reason
 }
 
-if (action !== 'stg' && action !== 'build') {
-  await ssh(arg ? [action, arg] : [action])
+if (action !== 'build' && action !== 'source') {
+  await ssh([action, environment, ...args])
 } else {
+  const [arg] = args
   const commit = git('rev-parse', '--verify', `${arg ?? 'HEAD'}^{commit}`)
     .toString()
     .trim()
@@ -180,8 +203,9 @@ if (action !== 'stg' && action !== 'build') {
       pipeline(stream.stdout, createWriteStream(archive)),
     ])
     for (const result of results) if (result.status === 'rejected') throw result.reason
-    console.log(`Source ${commit} | lock SHA256 ${lock}`)
-    await ssh([action, commit, lock, hash.digest('hex')], archive)
+    const sourceSha256 = hash.digest('hex')
+    console.log(JSON.stringify({ commit, lockSha256: lock, sourceSha256 }))
+    if (action === 'build') await ssh([action, environment, commit, lock, sourceSha256], archive)
   } finally {
     rmSync(archive, { force: true })
     rmdirSync(directory)
