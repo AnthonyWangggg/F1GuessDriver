@@ -1,6 +1,6 @@
 # Driver Guess 3.0 开发与上线流程
 
-M01 上线手册。新控制器命令待 M01-D 正式宿主机验收后启用。审批者与执行者的操作见 [部署](deployment.md) 和 [维护快速入口](maintenance-quickstart.md)。验收使用 [发布检查清单](release-checklist.md)，异常处置见 [回退手册](rollback-runbook.md)。
+M01-D 正式宿主机已于 2026-12-10 完成验收。日常操作使用本文命令，每次 PROD 写操作须取得独立精确授权。审批者与执行者的操作见 [部署](deployment.md) 和 [维护快速入口](maintenance-quickstart.md)。验收使用 [发布检查清单](release-checklist.md)，异常处置见 [回退手册](rollback-runbook.md)。
 
 ## 日常开发与修复
 

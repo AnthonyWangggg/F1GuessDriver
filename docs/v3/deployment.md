@@ -1,6 +1,6 @@
 # 日常部署与维护
 
-M01-D 宿主机验收前，新控制器命令仅用于隔离演练。发布顺序见 [开发上线流程](development-release-workflow.md)。
+M01-D 已在正式宿主机通过验收。使用与目标环境绑定的受限执行身份。发布顺序见 [开发上线流程](development-release-workflow.md)。
 
 日常 Codex 为每个环境选用专属受限 SSH 执行身份，通过 `F1_DEPLOY_HOST`、`F1_DEPLOY_KNOWN_HOSTS` 和 `F1_DEPLOY_SSH_KEY` 使用对应配置。严格校验主机密钥。所有者经独立管理通道审批。STG 浏览器使用获准的本机访问或独立受限隧道，部署身份禁止转发。
 

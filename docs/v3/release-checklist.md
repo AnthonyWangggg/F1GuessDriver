@@ -1,6 +1,6 @@
 # 日常发布检查清单
 
-遵循 [开发上线流程](development-release-workflow.md)。M01-D 验收前在隔离环境使用新命令。
+遵循 [开发上线流程](development-release-workflow.md)。按已验收的 M01-D 控制器执行生产发布清单。
 
 - [ ] 基于稳定 `main`，记录最小范围、DEV 验证、数据与依赖许可证据。
 - [ ] 批准准确公开范围，检查新增可达对象，创建 PR 并通过 CI。
