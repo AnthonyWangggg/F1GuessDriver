@@ -1,6 +1,6 @@
 # 维护快速入口
 
-新控制器命令待 M01-D 宿主机验收。日常发布见 [部署](deployment.md)，故障见 [回退手册](rollback-runbook.md)。
+M01-D 正式宿主机已通过验收。日常发布见 [部署](deployment.md)，故障见 [回退手册](rollback-runbook.md)。
 
 日常 Codex 使用对应环境的专用部署 SSH 身份，先运行 `pnpm run deploy status stg` 或 `pnpm run deploy status prod`，再保存原始计划 JSON。计划、身份和回执保留于私有工作区。审批者经独立管理通道查看计划、对照实际状态、STG 回执及备份验证证据。
 
