@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fullFixtures } from '../../scripts/lib/full-fixtures.js'
+import { isolatedTestDatabaseUrl } from '../../scripts/lib/test-database-target.js'
 import {
   changedFiles,
   gitEquivalentComparison,
@@ -13,6 +14,23 @@ import {
 } from '../../scripts/lib/verification.js'
 
 describe('scope verification', () => {
+  it('rejects missing, non-local, application and redirected integration targets', () => {
+    const dev = 'postgresql://dev@localhost/f1_guess'
+    const test = 'postgresql://fixture@127.0.0.1/f1_restore_test_history'
+    expect(() => isolatedTestDatabaseUrl(undefined, [dev])).toThrow('Explicit TEST_DATABASE_URL')
+    expect(() => isolatedTestDatabaseUrl(dev, [dev])).toThrow('dedicated loopback')
+    expect(() => isolatedTestDatabaseUrl(test, [test.replace('127.0.0.1', 'localhost')])).toThrow(
+      'separate',
+    )
+    expect(() => isolatedTestDatabaseUrl(test.replace('127.0.0.1', 'remote.test'), [])).toThrow(
+      'loopback',
+    )
+    expect(() => isolatedTestDatabaseUrl(test + '?host=remote.test', [])).toThrow('loopback')
+    expect(isolatedTestDatabaseUrl(test, [dev]).name).toBe('f1_restore_test_history')
+    expect(
+      fullFixtures('game-database', { DATABASE_URL: dev, V3_CERTIFIED_TEST_DATABASE_URL: test }),
+    ).toMatchObject({ DATABASE_URL: dev, TEST_DATABASE_URL: test })
+  })
   it('separates certified history targets and fails when unit fixture configuration is absent', () => {
     const certified = 'postgresql://fixture@127.0.0.1/f1_restore_test_history'
     const input = { TEST_DATABASE_URL: 'unrelated', V3_CERTIFIED_TEST_DATABASE_URL: certified }
