@@ -1,7 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { databaseUrl, main } from './lib/runtime.js'
+import { main } from './lib/runtime.js'
+import { confirmIsolatedTestDatabase } from './lib/test-database-target.js'
 
 main(async () => {
+  const connection = await confirmIsolatedTestDatabase(
+    process.env.TEST_DATABASE_URL,
+    process.env.DATABASE_URL ? [process.env.DATABASE_URL] : [],
+  )
   execFileSync(
     process.execPath,
     [
@@ -14,7 +19,7 @@ main(async () => {
       'tests/game-rules/profile-database.spec.ts',
     ],
     {
-      env: { ...process.env, TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? databaseUrl() },
+      env: { ...process.env, TEST_DATABASE_URL: connection },
       stdio: 'inherit',
     },
   )

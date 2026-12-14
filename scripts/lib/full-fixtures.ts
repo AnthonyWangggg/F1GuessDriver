@@ -35,7 +35,7 @@ export function fullFixtures(step: string, input: NodeJS.ProcessEnv) {
     const target = env.V3_CERTIFIED_TEST_DATABASE_URL!
     if (!/^\/f1_restore_test_[a-z0-9_]+$/.test(new URL(target).pathname))
       throw new Error('Full requires an isolated restored certified fixture')
-    env.DATABASE_URL = target
+    if (step === 'history' || step === 'legacy') env.DATABASE_URL = target
     env.TEST_DATABASE_URL = target
   }
   return env

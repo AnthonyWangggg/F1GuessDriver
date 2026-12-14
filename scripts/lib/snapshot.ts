@@ -108,9 +108,31 @@ export function coverageFor(inputs: SnapshotInputs) {
 export function statResults(inputs: SnapshotInputs): StatResult[] {
   return inputs.results.map(({ result, season, round }) => ({ ...result, season, round }))
 }
-export function calculateAll(inputs: SnapshotInputs) {
+export function calculateAll(
+  inputs: SnapshotInputs,
+  certifiedFinalRound?: { year: number; round: number },
+) {
   const coverage = coverageFor(inputs)
   const results = statResults(inputs)
+  const cutoffYear = Number(inputs.statsAsOf.slice(0, 4))
+  if (certifiedFinalRound) {
+    const season = inputs.seasons.find((row) => row.year === cutoffYear)
+    const races = inputs.races.filter((r) => r.season === cutoffYear)
+    const last = races.find((r) => r.round === certifiedFinalRound.round)
+    if (
+      certifiedFinalRound.year !== cutoffYear ||
+      !season?.isFinal ||
+      !season.standingsComplete ||
+      season.standingsRound !== certifiedFinalRound.round ||
+      !coverage.resultsComplete ||
+      !coverage.championshipsComplete ||
+      races.length !== certifiedFinalRound.round ||
+      last?.raceDate !== inputs.statsAsOf ||
+      inputs.standings.filter((row) => row.season === cutoffYear && row.isChampion === true)
+        .length !== 1
+    )
+      throw new Error('Final championship lacks complete certified season coverage')
+  }
   return inputs.drivers.map((driver) =>
     calculateCareer(
       driver,
@@ -120,7 +142,7 @@ export function calculateAll(inputs: SnapshotInputs) {
           (s) =>
             s.driverId === driver.id &&
             s.isChampion === true &&
-            s.season < Number(inputs.statsAsOf.slice(0, 4)),
+            (s.season < cutoffYear || (certifiedFinalRound && s.season === cutoffYear)),
         )
         .map((s) => s.season),
       coverage,
