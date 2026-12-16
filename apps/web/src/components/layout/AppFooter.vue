@@ -18,8 +18,31 @@ defineProps<{ date?: string | undefined }>()
         target="_blank"
         rel="noopener noreferrer"
         >陕ICP备2026028868号-1</a
-      ></span
-    >
+      >
+      <a
+        class="bilibili-link"
+        href="https://space.bilibili.com/8514528"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="千早爱爱元的 B 站主页（新标签页打开）"
+      >
+        <svg
+          aria-hidden="true"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="m7 3 3 3m7-3-3 3" />
+          <rect x="2" y="6" width="20" height="15" rx="4" />
+          <path d="M8 12v3m8-3v3" />
+        </svg>
+        千早爱爱元
+      </a>
+    </span>
   </footer>
 </template>
 
@@ -37,5 +60,22 @@ defineProps<{ date?: string | undefined }>()
 }
 .source-link {
   text-decoration: none;
+}
+.bilibili-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 4px;
+  color: var(--f1-black);
+  font-size: 14px;
+  font-weight: 700;
+}
+.bilibili-link svg {
+  color: #00aeec;
+}
+.bilibili-link:hover,
+.bilibili-link:focus-visible {
+  color: #006a91;
 }
 </style>
