@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { nextTick, ref, watch, onBeforeUnmount } from 'vue'
 import type { PublicDriver } from '@f1/shared'
 import { api } from '../../services/api'
 import { driverName, englishName } from '../../services/display'
@@ -10,6 +10,15 @@ const props = defineProps<{
   disabled: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [driver: PublicDriver | null]; confirm: [] }>()
+const field = ref<HTMLInputElement>()
+function focusSearch() {
+  field.value?.focus({ preventScroll: true })
+}
+defineExpose({ focusSearch })
+function clearAndFocus() {
+  clear()
+  focusSearch()
+}
 const query = ref(''),
   results = ref<PublicDriver[]>([]),
   index = ref(-1),
@@ -98,9 +107,13 @@ function keydown(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Enter') {
+    if (event.repeat) {
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
     if (props.modelValue) emit('confirm')
-    else if (results.value[index.value]) choose(results.value[index.value]!)
+    else if (open.value && results.value[index.value]) choose(results.value[index.value]!)
   }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
@@ -108,7 +121,14 @@ function keydown(event: KeyboardEvent) {
     const step = event.key === 'ArrowDown' ? 1 : -1
     for (let attempt = 0; attempt < results.value.length; attempt++) {
       index.value = (index.value + step + results.value.length) % results.value.length
-      if (!props.guessedIds.includes(results.value[index.value]!.id)) break
+      if (!props.guessedIds.includes(results.value[index.value]!.id)) {
+        void nextTick(() =>
+          document
+            .getElementById('driver-option-' + index.value)
+            ?.scrollIntoView?.({ block: 'nearest' }),
+        )
+        break
+      }
     }
   }
 }
@@ -124,6 +144,7 @@ onBeforeUnmount(invalidate)
     <div class="search-input-wrap">
       <span class="search-icon" aria-hidden="true">⌕</span
       ><input
+        ref="field"
         id="driver-search-input"
         :value="query"
         role="combobox"
@@ -133,7 +154,7 @@ onBeforeUnmount(invalidate)
         :aria-expanded="open"
         :aria-activedescendant="open && index >= 0 ? `driver-option-${index}` : undefined"
         :disabled="disabled"
-        placeholder="输入姓名、姓氏或简称…"
+        placeholder="中文名、英文名或简称…"
         @input="input"
         @compositionstart="compositionStart"
         @compositionend="compositionEnd"
@@ -149,11 +170,10 @@ onBeforeUnmount(invalidate)
         class="clear-search"
         aria-label="清空搜索"
         :disabled="disabled"
-        @click="clear"
+        @click="clearAndFocus"
       >
         ×
       </button>
-      <!-- <span v-if="modelValue" class="selected-check" aria-label="已选择">✓</span> -->
     </div>
     <div v-if="open && query && !modelValue" class="suggestions">
       <p v-if="composing" role="status">正在输入…</p>
@@ -182,6 +202,8 @@ onBeforeUnmount(invalidate)
       </ul>
     </div>
     <p v-if="error && !open" role="alert" class="field-error">{{ error }}</p>
-    <p class="search-help">支持中文与英文 · ↑ ↓ 选择 · Enter 确认</p>
+    <p class="search-help">
+      {{ modelValue ? '已选中车手 · Enter 提交猜测' : '支持中文与英文 · ↑ ↓ 选择 · Enter 选中' }}
+    </p>
   </div>
 </template>

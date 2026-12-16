@@ -1,0 +1,562 @@
+/* Race landing and mode selection */
+.profile-glyph {
+  display: none;
+}
+.navigation {
+  min-height: 64px;
+  padding-block: 9px;
+}
+.home-main {
+  padding-top: clamp(16px, 3vw, 42px);
+}
+.hero-actions,
+.race-heading,
+.race-meter,
+.finish-copy,
+.race-key,
+.race-key span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hero-actions {
+  margin-top: 24px;
+}
+.hero-actions .button,
+.finish-copy .button {
+  min-height: 48px;
+  padding-inline: 20px;
+  font-size: 16px;
+}
+.hero-actions .primary,
+.finish-copy .primary,
+.difficulty-card .primary,
+.mode-search-sticky .primary {
+  background: #cf1323;
+  color: #fff;
+}
+.hero-actions .primary:hover,
+.finish-copy .primary:hover,
+.difficulty-card .primary:hover,
+.mode-search-sticky .primary:enabled:hover {
+  background: #ac1020;
+}
+.history-art::before {
+  background:
+    linear-gradient(var(--surface-lines) 1px, transparent 1px),
+    linear-gradient(90deg, var(--surface-lines) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.history-art .track-art {
+  margin-block: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track-dot {
+    animation: straight 3s ease-in-out infinite alternate;
+  }
+  @keyframes straight {
+    from {
+      transform: translateX(-170px);
+    }
+    to {
+      transform: translateX(32px);
+    }
+  }
+}
+.mode-entry,
+.difficulty-card {
+  border-width: 2px;
+  gap: 10px;
+}
+.mode-entry[data-mode='daily'] {
+  background: var(--surface-gold);
+}
+.mode-entry[data-mode='match'] {
+  background: var(--surface-blue);
+}
+.mode-entry[data-mode='quick'] .entry-action {
+  background: #cf1323;
+  color: white;
+  border: 0;
+  padding: 12px;
+  border-radius: var(--radius-control);
+}
+.mode-entry .mode-icon {
+  width: 54px;
+  height: 54px;
+  padding: 10px;
+}
+.mode-entry .status-badge {
+  align-self: start;
+}
+.difficulty-card .difficulty-choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.difficulty-card button,
+.difficulty-card input {
+  position: relative;
+  z-index: 1;
+}
+.difficulty-card .level-stars {
+  float: right;
+  letter-spacing: 2px;
+  color: var(--red-ink);
+}
+.difficulty-card dl {
+  padding-top: 8px;
+}
+.difficulty-card dl div {
+  display: flex;
+  gap: 8px;
+}
+.difficulty-card .status-badge {
+  align-self: start;
+}
+.resume-games {
+  margin-block: 16px;
+}
+.resume-games .daily-history-link {
+  background: var(--surface-blue);
+}
+/* Active session */
+.game-main {
+  padding-top: 16px;
+}
+.race-heading {
+  gap: 10px;
+}
+.race-heading h1 {
+  font-size: clamp(19px, 2vw, 28px);
+  letter-spacing: -0.03em;
+}
+.race-heading a,
+.reveal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--muted-ink);
+}
+.reveal-link {
+  margin-left: auto;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 0;
+}
+.race-meter {
+  margin: 10px 0 14px;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.race-meter small {
+  color: var(--muted-ink);
+}
+.race-segments {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  transform: skewX(-19deg);
+}
+.race-segments i {
+  flex: 1;
+  height: 10px;
+  background: var(--line);
+  border-radius: 2px;
+  transition: background-color 0.2s;
+}
+.race-segments .lit {
+  background: var(--racing-red);
+}
+.game-main .mode-search-sticky {
+  margin-block: 16px;
+  padding: 12px;
+  border: var(--stroke-data);
+  box-shadow: none;
+}
+.game-main .mode-search-sticky form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.game-main .mode-search-sticky form > p {
+  grid-column: 1/-1;
+}
+.game-main .mode-search-sticky form > .button {
+  margin: 0;
+  min-height: 52px;
+  font-size: 16px;
+  padding-inline: 22px;
+  width: auto;
+}
+.game-main .driver-search .field-label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.game-main .search-input-wrap {
+  min-height: 52px;
+}
+.game-main .search-input-wrap input {
+  font-size: 16px;
+}
+.game-main .clear-search {
+  width: 44px;
+}
+.game-main .suggestions {
+  top: 56px;
+  min-width: 100%;
+}
+.game-main .search-help {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.finish-copy {
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding-top: 28px;
+  position: relative;
+}
+.finish-copy::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12px;
+  background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+.finish-copy h2 {
+  font-size: 26px;
+}
+.finish-copy p {
+  margin: 4px 0;
+}
+/* One semantic table, two mobile layouts */
+.table-panel {
+  container-type: inline-size;
+}
+.table-panel .table-heading {
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 14px;
+  border: 0;
+}
+.layout-toggle,
+.table-panel .scroll-hint {
+  display: none;
+}
+.race-key {
+  padding: 0 14px 12px;
+  font-size: 12px;
+  color: var(--muted-ink);
+  gap: 6px 14px;
+}
+.race-key span {
+  gap: 5px;
+}
+.race-key .swatch {
+  width: 11px;
+  height: 11px;
+}
+.table-panel .swatch.wrong,
+.table-panel .attribute-cell.wrong {
+  background: var(--surface-muted);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.table-panel .swatch.partial,
+.table-panel .attribute-cell.partial {
+  background: #f5bc42;
+  color: #28200a;
+}
+.guess-table tbody th {
+  height: 90px;
+  padding-block: 8px;
+  font-size: 15px;
+}
+.guess-table thead th {
+  font-size: 13px;
+}
+.driver-column small,
+.driver-column .attempt-index {
+  font-size: 12px;
+}
+.guess-table .attribute-cell {
+  height: 68px;
+  border-radius: 7px;
+}
+.guess-table .attribute-cell > strong {
+  font-size: 18px;
+}
+.guess-table .nationality-display {
+  font-size: 15px;
+}
+.guess-table .guess-row {
+  scroll-margin-top: calc(var(--sticky-offset) + 120px);
+}
+@container (width < 1120px) {
+  .table-panel .scroll-hint {
+    display: block;
+    padding: 0 14px 8px;
+  }
+}
+@media (max-width: 767px) {
+  .app-header .navigation {
+    min-height: 58px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding-block: 6px;
+  }
+  .navigation .brand-title {
+    display: none;
+  }
+  .navigation .nav-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 6px;
+    scrollbar-width: thin;
+    padding-block: 3px;
+  }
+  .navigation .nav-links > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .navigation .profile-glyph {
+    display: block;
+  }
+  .navigation .profile-link {
+    min-width: 32px;
+  }
+  .navigation .profile-link span,
+  .navigation .nav-links > a:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .navigation .nav-links > a:first-child:focus-visible {
+    clip-path: none;
+    width: auto;
+    height: auto;
+    background: var(--surface);
+  }
+  .hero {
+    gap: 20px;
+  }
+  .hero-actions {
+    margin-top: 16px;
+    gap: 8px;
+  }
+  .hero-actions .button {
+    padding-inline: 14px;
+    font-size: 15px;
+  }
+  .hero .history-art {
+    padding: 14px;
+    box-shadow: 3px 3px var(--shadow-color);
+  }
+  .history-art .art-years {
+    font-size: clamp(34px, 10vw, 46px);
+    margin-top: 6px;
+    justify-content: start;
+  }
+  .history-art .track-art {
+    height: 86px;
+    margin-block: 4px;
+  }
+  .history-art .art-bottom {
+    padding-top: 6px;
+  }
+  .mode-grid .mode-entry {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    padding: 16px;
+    gap: 10px 14px;
+  }
+  .mode-entry .mode-icon {
+    height: 44px;
+    width: 44px;
+    padding: 8px;
+  }
+  .mode-entry p,
+  .mode-entry .entry-action,
+  .mode-entry .status-badge {
+    grid-column: 1/-1;
+    min-height: 0;
+  }
+  .mode-entry .status-badge {
+    grid-row: 2;
+    justify-self: start;
+  }
+  .difficulty-grid .difficulty-card {
+    padding: 14px;
+    gap: 6px;
+  }
+  .difficulty-card dl {
+    border: none;
+    padding: 0;
+  }
+  .difficulty-grid .difficulty-card .button {
+    margin-top: 6px;
+  }
+  .game-main {
+    padding-top: 6px;
+  }
+  .race-heading {
+    gap: 7px;
+  }
+  .race-heading a,
+  .reveal-link {
+    font-size: 12px;
+  }
+  .race-heading .status-badge {
+    padding: 4px 7px;
+  }
+  .race-meter {
+    gap: 9px;
+    margin: 4px 2px 12px;
+    font-size: 14px;
+  }
+  .race-meter small {
+    font-size: 12px;
+  }
+  .race-segments {
+    gap: 3px;
+  }
+  .game-main .mode-search-sticky {
+    margin: 10px 0;
+    padding: 6px;
+  }
+  .game-main .mode-search-sticky form > .button {
+    font-size: 14px;
+    padding-inline: 9px;
+    min-height: 46px;
+  }
+  .game-main .mode-search-sticky .search-input-wrap {
+    min-height: 46px;
+  }
+  .game-main .search-input-wrap input {
+    padding-inline: 5px;
+  }
+  .game-main .suggestions {
+    top: 50px;
+    width: calc(100% + 86px);
+  }
+  .game-main .search-help {
+    display: none;
+  }
+  .table-panel .layout-toggle {
+    display: block;
+    min-height: 40px;
+    border: var(--stroke-data);
+    border-radius: 6px;
+    background: var(--surface-muted);
+    color: var(--ink);
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  .table-panel .table-heading {
+    padding: 6px 10px;
+  }
+  .race-key {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px 10px 10px;
+    gap: 6px 10px;
+  }
+  .guess-table .driver-column {
+    font-size: 13px;
+  }
+  .mobile-cards .scroll-hint {
+    display: none;
+  }
+  .mobile-cards .guess-table,
+  .mobile-cards tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .mobile-cards thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .mobile-cards .guess-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 5px;
+    padding: 10px 8px 14px;
+    border-top: var(--stroke-data);
+  }
+  .mobile-cards .guess-table .driver-column {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    grid-column: 1/-1;
+    position: static;
+    width: auto;
+    height: auto;
+    box-shadow: none;
+    border: none;
+    padding: 0;
+    font-size: 15px;
+  }
+  .mobile-cards .attempt-index {
+    background: var(--selected-surface);
+    color: var(--selected-ink);
+    padding: 6px;
+    border-radius: 5px;
+    margin: 0;
+  }
+  .mobile-cards .driver-name small {
+    margin: 0;
+  }
+  .mobile-cards .guess-table td {
+    display: block;
+    padding: 0;
+    border: none;
+    text-align: center;
+  }
+  .mobile-cards td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--muted-ink);
+    margin-bottom: 4px;
+  }
+  .mobile-cards .attribute-cell {
+    height: 60px;
+    padding: 1px;
+  }
+  .mobile-cards .attribute-cell > strong {
+    font-size: 15px;
+    gap: 2px;
+  }
+  .mobile-cards .attribute-details-trigger {
+    font-size: 12px;
+    gap: 1px;
+    padding: 0;
+  }
+  .mobile-cards .attribute-cell .nationality-display {
+    font-size: 12px;
+    flex-direction: column;
+  }
+  .mobile-cards .direction {
+    font-size: 16px;
+  }
+  .mobile-cards .guess-row {
+    scroll-margin-top: 80px;
+  }
+}

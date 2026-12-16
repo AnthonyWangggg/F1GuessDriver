@@ -67,11 +67,33 @@ it('renders eight authoritative attributes, directions, partial, null and detach
   expect(wrapper.get('[data-feedback=unavailable]').text()).toContain('?')
   expect(wrapper.get('[aria-label="答案数值更大"]').text()).toBe('↑')
   expect(wrapper.findAll('[aria-label="答案数值更小"]')).toHaveLength(3)
-  expect(wrapper.get('button').text()).toContain('2 支车队')
-  await wrapper.get('button').trigger('click')
+  expect(wrapper.get('.attribute-details-trigger').text()).toContain('2 支车队')
+  await wrapper.get('.attribute-details-trigger').trigger('click')
   expect(document.querySelector('[role=dialog]')?.textContent).toContain('迈凯伦')
   expect(wrapper.find('[role=dialog]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('jolpica:constructor')
   wrapper.unmount()
   geometry.mockRestore()
+})
+it('shows latest first, keeps the original order intact and remembers the mobile layout', async () => {
+  const guesses = [1, 2].map((attemptNumber) => ({
+    driver,
+    attributes,
+    attemptNumber,
+    isCorrect: false,
+    createdAt: '2026-10-08T00:00:00.000Z',
+  }))
+  const props = { guesses, constructors: {}, revealAttempt: 2 }
+  localStorage.removeItem('driver-guess:mobile-layout')
+  const view = mount(GuessTable, { props })
+  expect(view.get('.attempt-index').text()).toBe('02')
+  expect(guesses[0]?.attemptNumber).toBe(1)
+  expect(view.findAll('td')[7]?.attributes('data-label')).toBe('参赛年代')
+  expect(view.classes()).toContain('mobile-cards')
+  await view.get('.layout-toggle').trigger('click')
+  view.unmount()
+  const restored = mount(GuessTable, { props })
+  expect(restored.classes()).not.toContain('mobile-cards')
+  restored.unmount()
+  localStorage.removeItem('driver-guess:mobile-layout')
 })
