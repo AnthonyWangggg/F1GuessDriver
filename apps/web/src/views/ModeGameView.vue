@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { nextTick, computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
   isPlaying,
@@ -17,6 +17,9 @@ import AnswerProfileCard from '../components/game/AnswerProfile.vue'
 import { modesApi, modeSession } from '../services/modes'
 import { api, ApiError } from '../services/api'
 import { driverName, modeLabels } from '../services/display'
+const search = ref<InstanceType<typeof DriverSearch>>()
+const historyPanel = ref<HTMLElement>()
+const finishPanel = ref<HTMLElement>()
 const route = useRoute(),
   daily = computed(() => route.path.startsWith('/daily-v2/')),
   game = ref<GameResponse>(),
@@ -125,6 +128,14 @@ async function guess() {
     selected.value = null
     pending = undefined
     uncertain.value = false
+    void nextTick(() => {
+      if (request !== generation) return
+      if (result.game.answer) finishPanel.value?.focus()
+      else {
+        if (window.matchMedia?.('(pointer: fine)').matches) search.value?.focusSearch()
+        historyPanel.value?.querySelector('tbody tr')?.scrollIntoView?.({ block: 'nearest' })
+      }
+    })
   } catch (e) {
     if (request !== generation) return
     error.value = e instanceof Error ? e.message : '提交失败'
@@ -186,45 +197,36 @@ onBeforeUnmount(() => generation++)
 <template>
   <AppHeader />
   <main id="main-content" class="shell game-main">
-    <RouterLink class="button secondary back-link" :to="daily ? '/play/daily' : '/play/quick'"
-      >← 返回模式选择</RouterLink
-    >
-    <header class="page-heading">
-      <div>
-        <p class="eyebrow">{{ daily ? 'DAILY CHALLENGE' : 'QUICK RACE' }}</p>
-        <h1>{{ daily ? '每日挑战' : '快速游戏' }}</h1>
-      </div>
-      <span
-        v-if="game"
-        class="status-badge"
-        :data-tone="
-          game.status === 'won' ? 'success' : entry?.state === 'expired' ? 'neutral' : 'blue'
-        "
-        >{{ stateLabel }}</span
+    <header class="race-heading">
+      <RouterLink :to="daily ? '/play/daily' : '/play/quick'" aria-label="返回模式选择"
+        >← 返回</RouterLink
       >
+      <h1>{{ daily ? '每日挑战' : '快速游戏' }}</h1>
+      <span v-if="game" class="status-badge">{{ modeLabels[game.difficulty].name }}</span>
+      <button
+        v-if="!daily && playable && !loading"
+        class="reveal-link"
+        type="button"
+        :disabled="busy || uncertain"
+        @click="revealOpen = true"
+      >
+        {{ revealUncertain ? '重试查看答案' : '查看答案' }}
+      </button>
+      <span v-else-if="game && !playable" class="status-badge">{{ stateLabel }}</span>
     </header>
     <p v-if="loading" role="status">正在恢复游戏…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="error" class="button secondary" :disabled="busy" @click="load">
       同步 / 重试恢复</button
     ><template v-if="game && !loading"
-      ><div class="game-banner">
-        <div>
-          <span class="status-badge">{{ modeLabels[game.difficulty].name }}</span>
-          <h2 class="race-number">
-            {{ game.attemptsRemaining }} <small>/ {{ game.maxAttempts }} 次机会</small>
-          </h2>
-          <p>
-            已使用 {{ game.attemptsUsed }} / {{ game.maxAttempts }} 次 · 剩余
-            {{ game.attemptsRemaining }} 次
-          </p>
+      ><div v-if="playable" class="race-meter" aria-live="polite">
+        <strong>{{
+          game.attemptsRemaining === 1 ? '最后一次机会' : '剩余 ' + game.attemptsRemaining + ' 次'
+        }}</strong>
+        <div class="race-segments" aria-hidden="true">
+          <i v-for="n in game.maxAttempts" :key="n" :class="{ lit: n <= game.attemptsRemaining }" />
         </div>
-        <progress
-          class="race-progress"
-          :max="game.maxAttempts"
-          :value="game.attemptsUsed"
-          :aria-label="`已用 ${game.attemptsUsed} 次，共 ${game.maxAttempts} 次机会`"
-        />
+        <small>已使用 {{ game.attemptsUsed }} / {{ game.maxAttempts }} 次</small>
       </div>
       <p v-if="entry" class="daily-game-meta">
         题目 <time :datetime="entry.date">{{ entry.date }}</time> · 北京时间
@@ -239,6 +241,7 @@ onBeforeUnmount(() => generation++)
       <section v-if="playable" class="mode-search-sticky">
         <form @submit.prevent="guess">
           <DriverSearch
+            ref="search"
             v-model="selected"
             :version="game.datasetVersion"
             :guessed-ids="game.guesses.map((g) => g.driver.id)"
@@ -247,26 +250,37 @@ onBeforeUnmount(() => generation++)
           /><button class="button primary" :disabled="!selected || busy || revealUncertain">
             {{ uncertain ? '重试同一次提交' : '提交猜测' }}
           </button>
-          <button
-            v-if="!daily"
-            class="button secondary"
-            type="button"
-            :disabled="busy || uncertain"
-            @click="revealOpen = true"
-          >
-            {{ revealUncertain ? '重试查看答案' : '查看答案' }}
-          </button>
+
           <p v-if="uncertain">上次提交结果尚未确认。重试同一车手会使用原请求标识，请勿更换车手。</p>
         </form>
       </section>
-      <section v-if="game.answer" class="ui-panel game-result-panel">
-        <h2>
-          {{
-            game.status === 'won' ? '冲线成功' : game.status === 'lost' ? '未猜中' : '已查看答案'
-          }}
-        </h2>
-        <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
-        <p v-if="!profile">{{ driverName(game.answer) }}</p>
+      <section
+        v-if="game.answer"
+        ref="finishPanel"
+        tabindex="-1"
+        class="ui-panel game-result-panel"
+      >
+        <div class="finish-copy">
+          <div>
+            <h2>
+              {{
+                game.status === 'won'
+                  ? '冲线成功'
+                  : game.status === 'lost'
+                    ? '未猜中'
+                    : '已查看答案'
+              }}
+            </h2>
+            <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
+            <p>
+              {{ driverName(game.answer) }} · 已使用 {{ game.attemptsUsed }} /
+              {{ game.maxAttempts }} 次
+            </p>
+          </div>
+          <RouterLink class="button primary" :to="daily ? '/play/daily' : '/play/quick'"
+            >{{ daily ? '查看其他难度' : '再玩一局' }} →</RouterLink
+          >
+        </div>
         <AnswerProfileCard
           :profile="profile"
           :loading="profileLoading"
@@ -274,13 +288,15 @@ onBeforeUnmount(() => generation++)
           @retry="loadProfile"
         />
       </section>
-      <GuessTable
-        :guesses="game.guesses"
-        :constructors="constructors"
-        :rules-version="game.rulesVersion"
-        :reveal-attempt="game.attemptsUsed"
-        :ended="!isPlaying(game.status)"
-      />
+      <div ref="historyPanel">
+        <GuessTable
+          :guesses="game.guesses"
+          :constructors="constructors"
+          :rules-version="game.rulesVersion"
+          :reveal-attempt="game.attemptsUsed"
+          :ended="!playable"
+        />
+      </div>
     </template>
   </main>
   <ConfirmGameDialog

@@ -12,6 +12,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 const props = { modelValue: null, version: 'test-version', guessedIds: [], disabled: false }
+it('requires a separate Enter press to submit a selected driver', async () => {
+  const wrapper = mount(DriverSearch, { props: { ...props, modelValue: driver } })
+  await wrapper.get('input').trigger('keydown', { key: 'Enter', repeat: true })
+  expect(wrapper.emitted('confirm')).toBeUndefined()
+  await wrapper.get('input').trigger('keydown', { key: 'Enter' })
+  expect(wrapper.emitted('confirm')).toHaveLength(1)
+  wrapper.unmount()
+})
 it('waits for IME composition to finish and does not select on its Enter', async () => {
   vi.mocked(api.search).mockResolvedValue({
     datasetVersion: 'test-version',

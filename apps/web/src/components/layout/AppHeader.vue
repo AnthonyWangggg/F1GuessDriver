@@ -105,8 +105,21 @@ onBeforeUnmount(() => {
           玩法说明
         </button>
         <RouterLink v-if="pointsEnabled" to="/leaderboards">积分榜</RouterLink>
-        <RouterLink v-if="name" to="/profile">
-          {{ name }}
+        <RouterLink v-if="name" to="/profile" :title="name" class="profile-link">
+          <svg
+            class="profile-glyph"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 7 0 0 1 16 0" />
+          </svg>
+          <span>{{ name }}</span>
         </RouterLink>
         <RouterLink v-if="identitySession?.enabled && !identitySession.account" to="/account">
           登录 / 注册

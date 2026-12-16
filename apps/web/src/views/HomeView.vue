@@ -4,13 +4,22 @@ import { RouterLink } from 'vue-router'
 import type { GameOptions } from '@f1/shared'
 import AppHeader from '../components/layout/AppHeader.vue'
 import AppFooter from '../components/layout/AppFooter.vue'
+import { modesApi } from '../services/modes'
 import { api } from '../services/api'
 import { useModesStore } from '../stores/modes'
 import ModeGlyph from '../components/common/ModeGlyph.vue'
 const modes = useModesStore()
 const options = ref<GameOptions>()
+const resumeId = ref<string>()
 onMounted(() => {
-  void modes.loadCapabilities()
+  void modes.loadCapabilities().then(async () => {
+    if (!modes.capabilities?.quick) return
+    try {
+      resumeId.value = (await modesApi.active()).games[0]?.id
+    } catch {
+      // The mode page can retry recovery.
+    }
+  })
   void api
     .options()
     .then((value) => (options.value = value))
@@ -29,10 +38,18 @@ onMounted(() => {
         <p class="intro">
           你认得名字，也记得那些胜利。<br />现在，用八项生涯线索，找出隐藏的 F1 车手。
         </p>
-        <a class="text-link" href="#grid">选择你的挑战 ↓</a>
+        <div class="hero-actions">
+          <RouterLink
+            v-if="modes.capabilities?.quick"
+            class="button primary"
+            :to="resumeId ? '/quick/' + resumeId : '/play/quick'"
+            >{{ resumeId ? '继续游戏' : '立即游戏' }} →</RouterLink
+          >
+          <a class="button secondary" href="#grid">全部模式 ↓</a>
+        </div>
       </div>
       <div class="history-art" aria-label="从 1950 年开始的世界锦标赛历史">
-        <span class="art-label">THE WORLD CHAMPIONSHIP ARCHIVE</span>
+        <span class="art-label">WORLD CHAMPIONSHIP / ARCHIVE</span>
         <div class="art-years">
           1950<span>→</span
           ><span class="outline-year">{{ options?.statsAsOf.slice(0, 4) ?? 'TODAY' }}</span>
@@ -49,7 +66,41 @@ onMounted(() => {
             stroke-dasharray="5 7"
             opacity=".3"
           />
-          <circle cx="241" cy="118" r="7" fill="#e10600" />
+          <g
+            transform="translate(208 56)"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path d="M-63 -17H-55V17H-63ZM61 -22H72V22H61L55 12V-12Z" fill="var(--racing-red)" />
+            <path
+              d="M-56 0H60M-40 -17V17M43 -17V17M-31 -12L-48 0L-31 12M29 -10L50 0L29 10"
+              fill="none"
+            />
+            <path
+              d="M-55 -4L-20 -9L-12 -16H17L27 -7L62 -3V3L27 7L17 16H-12L-20 9L-55 4Z"
+              fill="var(--racing-red)"
+            />
+            <g fill="currentColor">
+              <rect
+                v-for="(tyre, i) in [
+                  [-52, -25],
+                  [-52, 13],
+                  [33, -25],
+                  [33, 13],
+                ]"
+                :key="i"
+                :x="tyre[0]"
+                :y="tyre[1]"
+                width="21"
+                height="12"
+                rx="3"
+              />
+              <ellipse cx="7" rx="10" ry="6" />
+            </g>
+            <path d="M-36 0H-12M26 0H52" stroke="white" />
+          </g>
+          <circle class="track-dot" cx="241" cy="118" r="6" fill="var(--racing-red)" />
           <path d="M48 102V132" stroke="#e10600" stroke-width="5" />
         </svg>
         <div class="art-bottom">
@@ -96,16 +147,18 @@ onMounted(() => {
           :data-mode="item.id"
           :to="'/play/' + item.id"
           ><ModeGlyph class="mode-icon" :mode="item.id" /><span
+            v-if="!item.available"
             class="status-badge"
-            :data-tone="item.available ? 'success' : 'warning'"
-            >{{
-              !modes.capabilities ? '正在读取开放状态' : item.available ? '已开放' : '暂未开放'
-            }}</span
+            data-tone="warning"
+            >{{ !modes.capabilities ? '正在读取开放状态' : '暂未开放' }}</span
           >
           <h3>{{ item.name }}</h3>
           <p>{{ item.description }}</p>
           <span class="entry-action"
-            >{{ item.available ? '选择难度' : '查看开放状态'
+            >{{
+              item.available
+                ? { quick: '自由开局', daily: '进入挑战', match: '选择匹配难度' }[item.id]
+                : '查看开放状态'
             }}<span aria-hidden="true">↗</span></span
           ></RouterLink
         >

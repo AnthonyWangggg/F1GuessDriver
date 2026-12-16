@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { GameResponse, RulesVersion } from '@f1/shared'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import GuessRow from './GuessRow.vue'
 const props = defineProps<{
   guesses: GameResponse['guesses']
@@ -10,6 +10,22 @@ const props = defineProps<{
   ended?: boolean
   gameId?: string | undefined
 }>()
+const layoutKey = 'driver-guess:mobile-layout'
+const cards = ref(true)
+try {
+  cards.value = localStorage.getItem(layoutKey) !== 'table'
+} catch {
+  /* Storage is optional. */
+}
+function toggleLayout() {
+  cards.value = !cards.value
+  try {
+    localStorage.setItem(layoutKey, cards.value ? 'cards' : 'table')
+  } catch {
+    /* Keep the current view in memory. */
+  }
+}
+const latestFirst = computed(() => [...props.guesses].reverse())
 const headings = computed(() => [
   '车手姓名',
   '国籍',
@@ -23,13 +39,22 @@ const headings = computed(() => [
 ])
 </script>
 <template>
-  <section class="table-panel" aria-labelledby="history-title">
+  <section class="table-panel" :class="{ 'mobile-cards': cards }" aria-labelledby="history-title">
     <div class="table-heading">
       <h2 id="history-title">
         猜测记录 <span class="muted">/ {{ guesses.length.toString().padStart(2, '0') }}</span>
       </h2>
-      <span class="scroll-hint">← 左右滑动查看全部属性 →</span>
+      <button v-if="guesses.length" type="button" class="layout-toggle" @click="toggleLayout">
+        {{ cards ? '切换表格' : '切换卡片' }}
+      </button>
     </div>
+    <div class="race-key">
+      <span><i class="swatch correct" />匹配</span
+      ><span v-if="rulesVersion !== 'v2'"><i class="swatch partial" />部分匹配</span
+      ><span><i class="swatch wrong" />不匹配</span><span>↑ 答案更高</span><span>↓ 答案更低</span
+      ><span>? 未知</span>
+    </div>
+    <p v-if="guesses.length" class="scroll-hint">左右滑动查看全部属性 →</p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="猜测属性表格，可横向滚动">
       <table class="guess-table">
         <caption class="sr-only">
@@ -49,9 +74,10 @@ const headings = computed(() => [
         </thead>
         <tbody>
           <GuessRow
-            v-for="guess in guesses"
+            v-for="guess in latestFirst"
             :key="guess.attemptNumber"
             :guess="guess"
+            :headings="headings"
             :rules-version="rulesVersion"
             :constructors="constructors"
             :animate="guess.attemptNumber === revealAttempt"

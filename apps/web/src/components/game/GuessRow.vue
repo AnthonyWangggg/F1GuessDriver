@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import AttributeCell from './AttributeCell.vue'
 import { driverName, englishName } from '../../services/display'
 const props = defineProps<{
+  headings: string[]
   guess: GameResponse['guesses'][number]
   constructors: Record<string, string>
   rulesVersion?: RulesVersion | undefined
@@ -28,6 +29,7 @@ const columns = computed(() => attributeKeys(props.rulesVersion ?? 'v1'))
       :key="key"
       :result="guess.attributes[key]!"
       :kind="key"
+      :data-label="headings[position + 1]"
       :constructors="constructors"
       :position="position"
       :animate="animate"

@@ -24,6 +24,7 @@ const recovery = ref<Bo3State>()
 let loadGeneration = 0
 async function loadMode() {
   const current = ++loadGeneration
+  error.value = ''
   recovery.value = undefined
   const selectedMode = mode.value
   await store.load(selectedMode)
@@ -166,16 +167,37 @@ watch(
         <h1>{{ title }}</h1>
         <p>选择难度。每局最多 8 次。</p>
       </div>
-      <span class="status-badge" :data-tone="enabled ? 'success' : 'warning'">{{
-        enabled ? '已开放' : '暂未开放'
-      }}</span>
     </header>
     <p v-if="mode === 'daily' && store.daily" class="notice">
       北京时间挑战日期：{{ store.daily.date }} · 三难度进度独立，猜中各 +1。
     </p>
     <p v-if="store.loading" role="status">正在读取模式…</p>
     <p v-if="store.error || error" role="alert">{{ error || store.error }}</p>
-    <button :disabled="busy || store.loading" @click="loadMode()">刷新模式</button>
+    <button
+      v-if="error || store.error || (!store.loading && !store.capabilities)"
+      :disabled="busy || store.loading"
+      @click="loadMode()"
+    >
+      重新加载
+    </button>
+    <section v-if="mode === 'quick' && store.active?.games.length" class="resume-games">
+      <h2>继续未完成游戏</h2>
+
+      <ul class="daily-history" aria-label="未完成快速游戏">
+        <li v-for="game in store.active?.games" :key="game.id">
+          <RouterLink class="daily-history-link" :to="'/quick/' + game.id">
+            <span
+              ><time :datetime="game.createdAt">{{ gameDate(game.createdAt) }}</time> · 快速游戏 ·
+              {{ modeLabels[game.difficulty].name }}</span
+            >
+            <span class="status-badge" data-tone="blue"
+              >进行中 · {{ game.attemptsUsed }}/{{ game.maxAttempts }}</span
+            >
+            <span aria-hidden="true">→</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
     <div class="difficulty-grid" role="radiogroup" aria-label="游戏难度">
       <DifficultyCard
         v-for="level in ['beginner', 'normal', 'historical'] as const"
@@ -213,22 +235,6 @@ watch(
       </button>
     </p>
     <section v-if="mode === 'quick'" class="ui-panel">
-      <h2>继续未完成游戏</h2>
-      <p v-if="store.active && !store.active.games.length">没有未完成游戏。</p>
-      <ul class="daily-history" aria-label="未完成快速游戏">
-        <li v-for="game in store.active?.games" :key="game.id">
-          <RouterLink class="daily-history-link" :to="'/quick/' + game.id">
-            <span
-              ><time :datetime="game.createdAt">{{ gameDate(game.createdAt) }}</time> · 快速游戏 ·
-              {{ modeLabels[game.difficulty].name }}</span
-            >
-            <span class="status-badge" data-tone="blue"
-              >进行中 · {{ game.attemptsUsed }}/{{ game.maxAttempts }}</span
-            >
-            <span aria-hidden="true">→</span>
-          </RouterLink>
-        </li>
-      </ul>
       <h2>最近游戏历史</h2>
       <p v-if="store.recent && !store.recent.rows.length">还没有游戏历史。</p>
       <ul class="daily-history" aria-label="最近快速游戏">
@@ -245,7 +251,10 @@ watch(
           </RouterLink>
         </li>
       </ul>
-      <div v-if="store.recent" class="points-controls">
+      <div
+        v-if="store.recent && store.recent.total > store.recent.pageSize"
+        class="points-controls"
+      >
         <button
           :disabled="store.loading || store.recent.page <= 1"
           @click="store.historyPage(store.recent.page - 1)"
@@ -286,7 +295,7 @@ watch(
       :busy="busy"
       :description="
         target
-          ? `将放弃 ${modeLabels[target.difficulty].name} ${target.id}（${target.attemptsUsed}/${target.maxAttempts} 次），揭晓该局答案，再开始新局。`
+          ? `将放弃 ${modeLabels[target.difficulty].name} · ${gameDate(target.createdAt)}（${target.attemptsUsed}/${target.maxAttempts} 次），揭晓该局答案，再开始新局。`
           : ''
       "
       @update:open="confirm = $event"

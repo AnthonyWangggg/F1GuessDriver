@@ -18,7 +18,12 @@ const id = useId()
 </script>
 <template>
   <article class="difficulty-card">
-    <p class="eyebrow">{{ modeLabels[level].english }}</p>
+    <p class="eyebrow" aria-hidden="true">
+      <span class="level-stars">{{
+        { beginner: '★☆☆', normal: '★★☆', historical: '★★★' }[level]
+      }}</span>
+      {{ modeLabels[level].english }}
+    </p>
     <label class="difficulty-choice" :for="id"
       ><input
         :id="id"
@@ -37,11 +42,10 @@ const id = useId()
         <dd>{{ limit }}</dd>
       </div>
     </dl>
-    <span class="status-badge" :data-tone="stateTone ?? (available ? 'blue' : 'warning')">{{
-      state ?? (available ? '已开放' : '暂未开放')
-    }}</span
-    ><button
-      class="button secondary"
+    <span v-if="state" class="status-badge" :data-tone="stateTone">{{ state }}</span>
+    <button
+      v-if="selected"
+      class="button primary"
       :disabled="!available || disabled || busy"
       :aria-label="`进入${modeLabels[level].name}`"
       :aria-busy="busy"

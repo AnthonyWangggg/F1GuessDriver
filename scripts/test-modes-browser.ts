@@ -180,9 +180,20 @@ try {
     (await admin.db.execute(sql`SELECT * FROM game_guesses WHERE game_id=${old}`)).rows,
   ).toHaveLength(1)
   await page.unroute('**/api/v3/quick/games/*/guess')
+  await page.goto(origin)
+  const resumeHome = page.getByRole('link', { name: /继续游戏/ })
+  await expect(resumeHome).toHaveAttribute('href', '/quick/' + old)
+  await resumeHome.click()
+  await expect(page).toHaveURL(origin + '/quick/' + old)
   await page.reload()
   await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
   await captureV3(page, 'quick', page.getByRole('combobox'))
+  const feedback = page.locator('.table-scroll')
+  expect(await feedback.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.getByRole('button', { name: '切换表格' }).click()
+  expect(await feedback.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: '切换卡片' }).click()
   checks.push(
     'historical quick eight attempts, keyboard selection, lost-response idempotent retry and refresh',
   )
@@ -201,7 +212,9 @@ try {
     .filter({ has: page.getByRole('radio', { checked: true }) })
     .getByRole('button')
     .click()
-  await expect(page.getByRole('dialog')).toContainText(old)
+  await expect(page.getByRole('dialog')).toContainText('历史困难')
+  await expect(page.getByRole('dialog')).toContainText('1/8 次')
+  await expect(page.getByRole('dialog')).not.toContainText(old)
   await page.getByRole('button', { name: '取消，继续旧局', exact: true }).click()
   expect(
     (await admin.db.execute(sql`SELECT status FROM game_sessions WHERE id=${old}`)).rows[0]!.status,
