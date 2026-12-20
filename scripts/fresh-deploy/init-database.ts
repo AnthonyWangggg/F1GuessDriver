@@ -44,7 +44,7 @@ const oldTables = [
 ] as const
 const steps = [
   'Create an absent database and three project-only roles with application login fenced',
-  'Apply and compare the 15 migration journal hashes',
+  'Apply and compare the 16 migration journal hashes',
   'Require empty old/shared session tables, then drop the exact old tables with RESTRICT',
   'Copy only the certified history tables in one transaction and verify the original snapshot',
   'Revoke migrator membership and CONNECT; disable LOGIN before the FK owner template',
@@ -54,7 +54,7 @@ const args = process.argv.slice(2)
 if (!args.length || (args.length === 1 && args[0] === '--dry-run')) {
   console.log(
     JSON.stringify(
-      { mode: 'DRY_RUN', migrations: '0000–0014', historyTables, oldTables, steps },
+      { mode: 'DRY_RUN', migrations: '0000–0015', historyTables, oldTables, steps },
       null,
       2,
     ),
@@ -143,7 +143,7 @@ async function applyLocal(linux: boolean) {
       await db.close()
     }
     const journal = await admin.query('SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id')
-    assert.equal(journal.rowCount, 15)
+    assert.equal(journal.rowCount, 16)
     assert.deepEqual(
       journal.rows.map((row) => row.hash),
       readMigrationFiles({ migrationsFolder }).map((row) => row.hash),
@@ -267,7 +267,13 @@ async function applyLocal(linux: boolean) {
       driver_stats,dataset_versions,driver_career_timelines TO ${runtime};
       GRANT SELECT,INSERT,UPDATE ON game_sessions TO ${runtime};
       GRANT SELECT,INSERT ON game_guesses TO ${runtime}`)
-    for (const template of ['identity-fresh-roles', 'modes-roles', 'points-roles', 'bo3-roles'])
+    for (const template of [
+      'identity-fresh-roles',
+      'modes-roles',
+      'points-roles',
+      'bo3-roles',
+      'achievements-roles',
+    ])
       await admin.query((await read(template + '.sql.example')).replaceAll(/\bf1_app\b/g, runtime))
     await admin.query(`ALTER ROLE ${migrator} NOLOGIN;
       REVOKE ${owner} FROM ${migrator};
@@ -349,7 +355,7 @@ async function applyLocal(linux: boolean) {
         {
           status: 'PASS',
           target: name,
-          migrations: 15,
+          migrations: 16,
           oldTablesDropped: oldTables.length,
           counts,
           tableHashes,

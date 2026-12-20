@@ -1275,7 +1275,7 @@ describe.skipIf(!input || !runtime)('Phase D real PostgreSQL BO3', () => {
         }
       const file = join(folder, 'meta', '_journal.json'),
         journal = JSON.parse(await readFile(file, 'utf8')) as { entries: unknown[] }
-      expect(journal.entries).toHaveLength(15)
+      expect(journal.entries).toHaveLength(16)
       await writeFile(file, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 12) }))
       await migrate(target.db, { migrationsFolder: folder, migrationsSchema: schema })
       for (const table of [

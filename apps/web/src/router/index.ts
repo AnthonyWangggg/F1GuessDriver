@@ -16,6 +16,7 @@ export default createRouter({
     { path: '/daily-v2/:id', component: () => import('../views/ModeGameView.vue') },
     { path: '/leaderboards', component: () => import('../views/LeaderboardView.vue') },
     { path: '/profile', component: () => import('../views/ProfileView.vue') },
+    { path: '/achievements', component: () => import('../views/AchievementsView.vue') },
     { path: '/profiles/:principalId', component: () => import('../views/ProfileView.vue') },
     { path: '/account', name: 'account', component: () => import('../views/AccountView.vue') },
     { path: '/', name: 'home', component: HomeView },

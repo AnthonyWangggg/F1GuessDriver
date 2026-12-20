@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import type { PointsProfile, PointsHistory } from '@f1/shared'
@@ -143,6 +144,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
       <PointsTrend :principal-id="data.person.principalId" :today="data.today" />
+      <AwardPanel mode="summary" :person="own ? undefined : data.person.principalId" />
       <section v-if="own" aria-label="我的游戏历史">
         <h2>游戏历史</h2>
         <label

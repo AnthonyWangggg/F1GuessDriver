@@ -92,7 +92,7 @@ try {
   page.on('request', (r) => {
     if (r.method() === 'POST' && /queue|matchmaking/.test(r.url())) queuePosts.push(r.url())
   })
-  await page.goto(origin)
+  await page.goto(origin, { waitUntil: 'networkidle' })
   const session = async (p = page) => {
     const response = await p.request.get(origin + '/api/v3/modes/session')
     expect(response.status()).toBe(200)
@@ -309,6 +309,26 @@ try {
     await (await page.request.get(origin + '/api/v3/me/profile')).json(),
   )
   expect(profile.balance).toBe(3)
+  await page.goto(origin + '/achievements')
+  const awards = page.getByRole('region', { name: '生涯成就' })
+  await expect(awards.locator('article')).toHaveCount(71)
+  await expect(awards.getByText('隐藏成就', { exact: true }).first()).toBeVisible()
+  await expect(awards.getByText(/新收录/)).toBeVisible()
+  await awards.getByRole('button', { name: '知道了' }).click()
+  await expect(awards.getByText(/新收录/)).toHaveCount(0)
+  await awards.locator('select').selectOption('P04')
+  await awards.getByRole('button', { name: /保存展示/ }).click()
+  await expect(awards.getByText('展示已更新')).toBeVisible()
+  await page.reload()
+  await expect(awards.getByText('称号 · 杆位专家').first()).toBeVisible()
+  await awards.getByRole('button', { name: '图鉴' }).press('Enter')
+  await expect(awards.getByRole('heading', { name: /车手图鉴 · 3/ })).toBeVisible()
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 })
+    expect(await awards.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  }
+  await page.setViewportSize({ width: 375, height: 812 })
+  checks.push('award notifications, title, collection, keyboard and responsive layout')
   expect(profile.trend.at(-1)).toMatchObject({ actualDelta: 3, eventCount: 3 })
   await page.goto(origin + '/profile')
   await expect(page.getByText('当前总积分：')).toContainText('3')

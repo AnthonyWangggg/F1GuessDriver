@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import { awardBook, garage } from '@f1/shared'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { cp, mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises'
@@ -92,7 +93,7 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
       return [...this.cookies].map(([k, v]) => k + '=' + v).join('; ')
     }
     async send(
-      method: 'GET' | 'POST',
+      method: 'GET' | 'POST' | 'PUT',
       url: string,
       payload?: object,
       overrides: Record<string, string> = {},
@@ -138,6 +139,39 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
   async function visitor() {
     return new Browser().boot()
   }
+  it('replays achievements concurrently and protects daily awards and private collection', async () => {
+    now = new Date()
+    const me = await visitor(),
+      other = await visitor()
+    const entry = await enter(me)
+    const hit = await answer(entry.game.id)
+    const win = await me.post('/daily/entries/' + entry.game.id + '/guess', { driverId: hit })
+    expect(win.statusCode, win.body).toBe(200)
+    const sync = async () => {
+      const r = await me.send('POST', '/api/v3/me/achievements/sync', {})
+      expect(r.statusCode, r.body).toBe(200)
+      return awardBook.parse(r.json())
+    }
+    const [a, b] = await Promise.all([sync(), sync()])
+    expect(a).toEqual(b)
+    expect(a.items.find((i) => i.id === 'D01')?.fresh).toBe(true)
+    expect(a.items.find((i) => i.id === 'S19')?.name).toBe('隐藏成就')
+    expect(a.newDrivers).toHaveLength(1)
+    expect(garage.parse((await me.get('/me/collection?page=1')).json()).collected).toBe(1)
+    expect(garage.parse((await other.get('/me/collection?page=1')).json()).collected).toBe(0)
+    const pins = { pins: ['D01'], title: 'P04' }
+    expect((await other.send('PUT', '/api/v3/me/showcase', pins)).statusCode).toBe(400)
+    expect((await me.send('PUT', '/api/v3/me/showcase', pins)).statusCode).toBe(200)
+    const visible = awardBook.parse(
+      (await other.get('/profiles/' + me.principalId + '/showcase')).json(),
+    )
+    expect(visible.items).toEqual([])
+    expect(visible.title).toBeNull()
+    await me.send('POST', '/api/v3/me/achievement-notices/ack', { drivers: [hit], badges: ['D01'] })
+    const after = await sync()
+    expect(after.newDrivers).toEqual([])
+    expect(after.items.find((i) => i.id === 'D01')?.fresh).toBe(false)
+  })
   async function enter(b: Browser, difficulty = 'normal') {
     const r = await b.post('/daily/entries', { difficulty })
     expect(r.statusCode, r.body).toBe(200)
@@ -857,7 +891,7 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
         }
       const path = join(folder, 'meta', '_journal.json'),
         journal = JSON.parse(await readFile(path, 'utf8')) as { entries: unknown[] }
-      expect(journal.entries).toHaveLength(15)
+      expect(journal.entries).toHaveLength(16)
       await writeFile(path, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 11) }))
       await migrate(upgraded.db, { migrationsFolder: folder, migrationsSchema: schema })
       for (const name of [
