@@ -150,15 +150,17 @@ onBeforeUnmount(() => {
         </AwardPanel>
       </section>
       <PointsTrend :principal-id="data.person.principalId" :today="data.today" />
-      <section v-if="own" aria-label="我的游戏历史">
-        <h2>游戏历史</h2>
-        <label
-          >记录类型
-          <select v-model="mode" @change="loadHistory(true)">
-            <option value="">全部</option>
-            <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
-          </select></label
-        >
+      <section v-if="own" class="race-card points-panel" aria-label="我的游戏历史">
+        <header class="points-heading">
+          <h2>游戏历史</h2>
+          <label
+            >记录类型
+            <select v-model="mode" @change="loadHistory(true)">
+              <option value="">全部</option>
+              <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
+            </select></label
+          >
+        </header>
         <p v-if="historyLoading" role="status">正在读取历史…</p>
         <p v-if="historyError" role="alert">{{ historyError }}</p>
         <template v-if="records && !historyLoading"

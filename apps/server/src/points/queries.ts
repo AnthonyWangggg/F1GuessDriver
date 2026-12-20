@@ -8,6 +8,7 @@ import {
   pointsHistorySchema,
   pointsActivitySchema,
 } from '@f1/shared'
+import { awards } from '../achievements/catalog.js'
 import type { IdentityTx } from '../identity/access.js'
 import { ApiError } from '../services/errors.js'
 
@@ -74,7 +75,7 @@ export async function profile(tx: IdentityTx, id: string) {
 }
 export async function leaderboard(
   tx: IdentityTx,
-  query: Page,
+  query: Page & { showcase?: string | undefined },
   currentId: string | null,
   requestedDate?: string,
 ) {
@@ -86,17 +87,39 @@ export async function leaderboard(
       : sql`SELECT principal_id AS id,sum(actual_delta)::integer AS score,count(*)::integer AS events FROM points_ledger WHERE business_date=${requestedDate}::date GROUP BY principal_id`
   // One SQL snapshot supplies page, count and own rank, including an empty/out-of-range page.
   const ranked = sql`WITH scores AS (${scores}), ranked AS (SELECT id,score,events,rank() OVER(ORDER BY score DESC)::integer AS rank FROM scores), named AS (SELECT ${personColumns},r.score,r.rank,r.events AS "eventCount" FROM ranked r JOIN identity_principals p ON p.id=r.id LEFT JOIN identity_accounts a ON a.principal_id=p.id)`
+  // Decorate only the requested page, after ranking. Slot zero is the title.
+  const row = query.showcase
+    ? sql`to_jsonb(page) || jsonb_build_object('pins', ARRAY(
+    SELECT s.badge FROM achievement_showcase s
+    JOIN achievement_unlocks u USING (principal_id,badge)
+    WHERE s.principal_id=page."principalId" AND s.slot BETWEEN 1 AND 3
+      AND (s.principal_id=${currentId}::uuid OR u.public_after<=now())
+    ORDER BY s.slot
+  ))`
+    : sql`to_jsonb(page)`
   const result = (
-    await tx.execute<{ total: number; rows: unknown[]; currentUser: unknown }>(
-      sql`${ranked} SELECT (SELECT count(*)::integer FROM named) AS total,coalesce((SELECT jsonb_agg(page ORDER BY page.rank,page."principalId") FROM (SELECT * FROM named ORDER BY rank,"principalId" LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}) page),'[]'::jsonb) AS rows,(SELECT to_jsonb(me) FROM named me WHERE "principalId"=${currentId}::uuid) AS "currentUser"`,
+    await tx.execute<{ total: number; rows: { pins?: string[] }[]; currentUser: unknown }>(
+      sql`${ranked} SELECT (SELECT count(*)::integer FROM named) AS total,coalesce((SELECT jsonb_agg(${row} ORDER BY page.rank,page."principalId") FROM (SELECT * FROM named ORDER BY rank,"principalId" LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}) page),'[]'::jsonb) AS rows,(SELECT to_jsonb(me) FROM named me WHERE "principalId"=${currentId}::uuid) AS "currentUser"`,
     )
   ).rows[0]!
   return pointsLeaderboardSchema.parse({
     contract: POINTS_CONTRACT,
     date: requestedDate ?? null,
     today,
-    ...query,
+    page: query.page,
+    pageSize: query.pageSize,
     ...result,
+    rows: result.rows.map(({ pins, ...rank }) =>
+      pins
+        ? {
+            ...rank,
+            badges: pins.flatMap((id) => {
+              const badge = awards.find((a) => a.id === id)
+              return badge ? [{ id, name: badge.name }] : []
+            }),
+          }
+        : rank,
+    ),
   })
 }
 export async function history(

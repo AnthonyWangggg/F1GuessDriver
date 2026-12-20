@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { saved } from '@f1/shared'
 import { request } from '../services/api'
 const props = defineProps<{
@@ -7,47 +7,47 @@ const props = defineProps<{
   drivers: { id: string; name: string }[]
 }>()
 const toast = ref<HTMLElement>()
-const visible = ref(true)
+const index = ref(0)
+const award = computed(() => props.awards[index.value])
+const visible = computed(() => index.value < props.awards.length + Number(props.drivers.length > 0))
 let timeout: ReturnType<typeof setTimeout>
-onMounted(() => {
-  // Native top layer keeps the notification above an open result dialog.
+function show() {
+  if (!visible.value) return
   toast.value?.showPopover?.()
-  timeout = setTimeout(() => {
-    visible.value = false
-  }, 4800)
+  timeout = setTimeout(() => index.value++, 4800)
+  // Only acknowledge the visible notice. Navigation must leave queued badges unread.
   void request('/v3/me/achievement-notices/ack', saved, {
     method: 'POST',
     body: JSON.stringify({
-      badges: props.awards.map((a) => a.id),
-      drivers: props.drivers.map((d) => d.id),
+      badges: award.value ? [award.value.id] : [],
+      drivers: award.value ? [] : props.drivers.map((d) => d.id),
     }),
   }).catch(() => {
     /* Unconfirmed notices are retried on the next sync. */
   })
-})
+}
+onMounted(show)
+watch(index, show, { flush: 'post' })
 onBeforeUnmount(() => clearTimeout(timeout))
 </script>
 <template>
   <Teleport to="body">
     <aside
       v-if="visible"
+      :key="index"
       ref="toast"
       class="award-toast"
       popover="manual"
       role="status"
       aria-live="polite"
     >
-      <img :src="'/badges/' + (awards[0]?.id ?? 'H01') + '.svg'" alt="" />
+      <img :src="'/badges/' + (award?.id ?? 'H01') + '.svg'" alt="" />
       <div>
-        <template v-if="awards.length">
-          <small>成就解锁 · +{{ awards.reduce((n, a) => n + a.ap, 0) }} AP</small>
-          <strong>{{
-            awards.length > 3
-              ? awards[0]?.name + ' 等 ' + awards.length + ' 枚徽章'
-              : awards.map((a) => a.name).join('、')
-          }}</strong>
+        <template v-if="award">
+          <small>成就解锁 · +{{ award.ap }} AP</small>
+          <strong>{{ award.name }}</strong>
         </template>
-        <span v-if="drivers.length"
+        <span v-else
           >新收录 ·
           {{
             drivers.length > 2 ? drivers.length + ' 位车手' : drivers.map((d) => d.name).join('、')

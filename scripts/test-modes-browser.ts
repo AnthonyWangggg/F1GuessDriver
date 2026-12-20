@@ -297,12 +297,16 @@ try {
     completedDaily = answerPath
     if (name === '新手模式') {
       const toast = page.locator('.award-toast')
-      await expect(toast).toContainText('新收录')
+      await expect(toast).toHaveCount(1)
+      await expect(toast.locator('strong')).toHaveText('熄灯起跑')
       await expect(toast).toHaveCSS('position', 'fixed')
       await expect(toast).toBeVisible()
       const box = await toast.boundingBox()
       expect(box!.x + box!.width).toBeCloseTo(page.viewportSize()!.width - 16, 0)
       expect(box!.y + box!.height).toBeGreaterThan(page.viewportSize()!.height - 40)
+      await expect(toast.locator('strong')).toHaveText('初登领奖台', { timeout: 7000 })
+      await expect(toast).toHaveCount(1)
+      await expect(toast).toContainText('新收录', { timeout: 60000 })
       await expect(toast).toHaveCount(0, { timeout: 7000 })
     }
     await page.reload()
@@ -327,6 +331,8 @@ try {
   const switches = awards.getByRole('switch')
   const active = awards.getByRole('switch', { checked: true })
   await expect(active).toHaveCount(0)
+  await awards.getByRole('button', { name: '佩戴称号 · 新秀' }).click()
+  await expect(awards.getByRole('button', { name: '卸下称号 · 新秀' })).toBeVisible()
   for (let i = 0; i < 3; i++) {
     await switches.nth(i).click()
     await expect(active).toHaveCount(i + 1)
@@ -350,6 +356,20 @@ try {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.reload()
   await expect(active).toHaveCount(3)
+  const selected = await active.evaluateAll((nodes) =>
+    nodes.map((n) => n.closest('article')!.querySelector('img')!.getAttribute('src')),
+  )
+  for (const board of ['total', 'daily']) {
+    const result = await (
+      await page.request.get(origin + '/api/v3/leaderboards/' + board + '?showcase=1')
+    ).json()
+    const me = result.rows.find(
+      (row: { principalId: string }) => row.principalId === profile.person.principalId,
+    )
+    expect(me.badges.map((b: { id: string }) => '/badges/' + b.id + '.svg')).toEqual(selected)
+  }
+  await awards.getByRole('button', { name: '卸下称号 · 新秀' }).click()
+  await expect(awards.getByRole('button', { name: '佩戴称号 · 新秀' })).toBeVisible()
   for (let i = 2; i >= 0; i--) {
     await active.first().click()
     await expect(active).toHaveCount(i)
@@ -359,6 +379,8 @@ try {
   await expect(active).toHaveCount(0)
   await awards.getByRole('switch', { name: /杆位发车/ }).press('Space')
   await expect(active).toHaveCount(1)
+  await awards.getByRole('button', { name: '佩戴称号 · 杆位专家' }).click()
+  await expect(awards.getByRole('button', { name: '卸下称号 · 杆位专家' })).toBeVisible()
   await awards.getByRole('button', { name: '图鉴' }).press('Enter')
   await expect(awards.getByRole('heading', { name: /车手图鉴 · 3/ })).toBeVisible()
   for (const width of [375, 1280]) {
@@ -491,6 +513,21 @@ try {
   await expect(page.getByRole('table', { name: '总积分排名' })).toContainText('3')
   await expect(page.locator('tbody tr').first().locator('td').first()).toHaveText('P1')
   await expect(page.locator('tbody tr').first()).toHaveAttribute('data-rank', '1')
+  await expect(page.locator('tr[data-self="true"] .rank-badges img')).toHaveAttribute(
+    'alt',
+    '杆位发车',
+  )
+  expect(
+    await page
+      .locator('tbody tr')
+      .first()
+      .locator('td')
+      .nth(1)
+      .evaluate((el) => el.clientWidth),
+  ).toBeGreaterThanOrEqual(140)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  )
   await page.screenshot({ path: 'local-private/stg04/leaderboard.png', fullPage: true })
   await captureV3(page, 'leaderboard', page.getByRole('heading', { name: '积分排行榜' }))
   // UI palette fixture preserves server-provided competition ranks, including a tie at P3.

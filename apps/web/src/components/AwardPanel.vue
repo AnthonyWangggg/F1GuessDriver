@@ -65,13 +65,16 @@ async function browse(n: number) {
     message.value = '图鉴加载失败，请重试'
   }
 }
-async function togglePin(id: string) {
-  const token = generation
+function togglePin(id: string) {
   if (!book.value || busy.value) return
   const current = book.value.pins
   const next = current.includes(id) ? current.filter((pin) => pin !== id) : [...current, id]
   if (next.length > 3) return
-  const title = next.find((pin) => unlocked.value.some((a) => a.id === pin && a.title)) ?? null
+  return save(next, book.value.title)
+}
+async function save(next: string[], title: string | null) {
+  if (!book.value || busy.value) return
+  const token = generation
   busy.value = true
   message.value = ''
   try {
@@ -110,8 +113,12 @@ async function togglePin(id: string) {
       <section class="showcase" aria-label="生涯成就">
         <div class="summary-line">
           <h3>生涯成就　{{ book ? count : '—' }} / 70</h3>
-          <RouterLink v-if="!person" to="/achievements" aria-label="查看全部成就与车手图鉴"
-            >查看全部 →</RouterLink
+          <RouterLink
+            v-if="!person"
+            class="button secondary"
+            to="/achievements"
+            aria-label="查看全部成就与车手图鉴"
+            >查看全部</RouterLink
           >
         </div>
         <div v-if="display?.length" class="medals">
@@ -142,6 +149,11 @@ async function togglePin(id: string) {
           book.pins.length === 3 ? '已达上限，关闭一枚后可更换' : '点击已解锁徽章下方的开关即可展示'
         }}</small
       >
+      <p>
+        当前称号 · {{ wearing ?? '未佩戴' }}　<small
+          >在已解锁的成就卡片上佩戴或卸下称号，不占展示名额。</small
+        >
+      </p>
     </div>
     <nav>
       <button v-for="g in groups" :key="g" :aria-pressed="tab === g" @click="chooseTab(g)">
@@ -175,7 +187,16 @@ async function togglePin(id: string) {
         />
         <h3>{{ a.name }}</h3>
         <p>{{ a.condition }}</p>
-        <small v-if="a.title">称号 · {{ a.title }}</small>
+        <button
+          v-if="a.title && a.earned"
+          class="wear"
+          :aria-pressed="book.title === a.id"
+          :disabled="busy"
+          @click="save(book.pins, book.title === a.id ? null : a.id)"
+        >
+          {{ book.title === a.id ? '卸下称号' : '佩戴称号' }} · {{ a.title }}
+        </button>
+        <small v-else-if="a.title">称号 · {{ a.title }}</small>
         <button
           v-if="a.earned"
           class="toggle"
@@ -240,11 +261,13 @@ async function togglePin(id: string) {
   flex-wrap: wrap;
   font-weight: 800;
 }
-.summary-line a {
-  color: var(--blue-ink);
+.awards .wear {
+  font-size: 13px;
+  padding: 6px 10px;
 }
-.summary-line a:hover {
-  text-decoration: underline;
+.awards .wear[aria-pressed='true'] {
+  background: var(--surface-blue);
+  color: var(--blue-ink);
 }
 .medals {
   display: grid;

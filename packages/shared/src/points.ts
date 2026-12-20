@@ -20,7 +20,10 @@ export const pointsPageQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict()
-export const pointsDailyQuerySchema = pointsPageQuerySchema
+export const leaderboardQuerySchema = pointsPageQuerySchema.extend({
+  showcase: z.literal('1').optional(),
+})
+export const pointsDailyQuerySchema = leaderboardQuerySchema
   .extend({ date: z.iso.date().optional() })
   .strict()
 export const historyModeSchema = z.enum([
@@ -42,7 +45,20 @@ export const pointsPersonSchema = z
   })
   .strict()
 export const pointsRankSchema = pointsPersonSchema
-  .extend({ rank: integer.positive(), score: integer, eventCount: integer.nonnegative() })
+  .extend({
+    badges: z
+      .array(
+        z.strictObject({
+          id: z.string().regex(/^(?:[CPDBHS]\d{2}|GOAT)$/),
+          name: z.string().min(1),
+        }),
+      )
+      .max(3)
+      .optional(),
+    rank: integer.positive(),
+    score: integer,
+    eventCount: integer.nonnegative(),
+  })
   .strict()
 export const pointsLeaderboardSchema = z
   .object({

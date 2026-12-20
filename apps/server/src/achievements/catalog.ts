@@ -30,7 +30,7 @@ export const catalog = z
       metric: 'finish',
       target: 1,
       driverIds: [],
-      title: null,
+      title: '新秀',
     },
     {
       id: 'C02',

@@ -30,7 +30,8 @@ const series: Event = {
 describe('career replay', () => {
   it('keeps the fixed launch set and requires all 70 for the final trophy', () => {
     expect(catalog.reduce((n, a) => n + a.ap, 0)).toBe(4330)
-    expect(catalog.filter((a) => a.title)).toHaveLength(24)
+    expect(catalog.filter((a) => a.title)).toHaveLength(25)
+    expect(catalog.find((a) => a.id === 'C01')?.title).toBe('新秀')
     expect(replay([]).earned.size).toBe(0)
     const events: Event[] = Array.from({ length: 1000 }, (_, i) => ({
       ...base,
