@@ -58,7 +58,7 @@ async function book(tx: IdentityTx, id: string, own: boolean) {
     })
   return awardBook.parse({
     items,
-    pins: pins.length ? pins : unlocked.slice(0, 3).map((u) => u.badge),
+    pins,
     title: slots.find((s) => s.slot === 0)?.badge ?? null,
     newDrivers,
   })

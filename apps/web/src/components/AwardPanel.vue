@@ -3,15 +3,17 @@ import { ref, computed, watch } from 'vue'
 import { awardBook, garage, saved } from '@f1/shared'
 import { request } from '../services/api'
 import { identitySession } from '../services/identity'
-const props = defineProps<{ mode: 'notice' | 'summary' | 'full'; person?: string | undefined }>()
+import AwardToast from './AwardToast.vue'
+const props = defineProps<{
+  mode: 'notice' | 'summary' | 'full'
+  balance?: number
+  person?: string | undefined
+}>()
 const book = ref<ReturnType<typeof awardBook.parse>>(),
   collection = ref<ReturnType<typeof garage.parse>>()
 const tab = ref('全部'),
   page = ref(1),
-  pins = ref<string[]>([]),
-  title = ref(''),
   message = ref(''),
-  dismissed = ref(false),
   busy = ref(false)
 const groups = ['全部', '生涯', '精准', '每日', '竞技', '历史', '隐藏', '图鉴']
 const unlocked = computed(() => book.value?.items.filter((a) => a.earned) ?? [])
@@ -34,15 +36,12 @@ async function load() {
   book.value = undefined
   collection.value = undefined
   message.value = ''
-  dismissed.value = false
   try {
     const result = props.person
       ? await request('/v3/profiles/' + encodeURIComponent(props.person) + '/showcase', awardBook)
       : await request('/v3/me/achievements/sync', awardBook, { method: 'POST', body: '{}' })
     if (token !== generation) return
     book.value = result
-    pins.value = [...result.pins]
-    title.value = result.title ?? ''
     if (tab.value === '图鉴') await browse(1)
   } catch {
     if (token === generation) message.value = '生涯成就暂时不可用'
@@ -66,247 +65,336 @@ async function browse(n: number) {
     message.value = '图鉴加载失败，请重试'
   }
 }
-async function save(ack = false) {
-  if (busy.value) return
+async function togglePin(id: string) {
+  const token = generation
+  if (!book.value || busy.value) return
+  const current = book.value.pins
+  const next = current.includes(id) ? current.filter((pin) => pin !== id) : [...current, id]
+  if (next.length > 3) return
+  const title = next.find((pin) => unlocked.value.some((a) => a.id === pin && a.title)) ?? null
   busy.value = true
+  message.value = ''
   try {
-    await request(ack ? '/v3/me/achievement-notices/ack' : '/v3/me/showcase', saved, {
-      method: ack ? 'POST' : 'PUT',
-      body: JSON.stringify(
-        ack
-          ? {
-              badges: fresh.value.map((a) => a.id),
-              drivers: book.value?.newDrivers.map((d) => d.id),
-            }
-          : { pins: pins.value, title: title.value || null },
-      ),
+    await request('/v3/me/showcase', saved, {
+      method: 'PUT',
+      body: JSON.stringify({ pins: next, title }),
     })
-    if (ack) dismissed.value = true
-    else {
-      await load()
-      message.value = '展示已更新'
+    if (token === generation && book.value) {
+      book.value.pins = next
+      book.value.title = title
     }
   } catch {
-    message.value = '保存失败，请重试'
+    if (token === generation) message.value = '展示保存失败，请重试'
   } finally {
     busy.value = false
   }
 }
 </script>
 <template>
-  <section v-if="book" class="awards" aria-label="生涯成就">
-    <div
-      v-if="!person && !dismissed && (fresh.length || book.newDrivers.length)"
-      class="notice"
-      role="status"
-    >
-      <strong v-if="fresh.length"
-        >新成就 ·
-        {{ fresh.length > 3 ? fresh.length + ' 枚徽章' : fresh.map((a) => a.name).join('、') }} +{{
-          fresh.reduce((s, a) => s + a.ap, 0)
-        }}
-        AP</strong
-      >
-      <span v-if="book.newDrivers.length"
-        >新收录 ·
-        {{
-          book.newDrivers.length > 2
-            ? book.newDrivers.length + ' 位车手'
-            : book.newDrivers.map((d) => d.name).join('、')
-        }}</span
-      >
-      <RouterLink v-if="mode !== 'full'" to="/achievements">查看生涯</RouterLink>
-      <button :disabled="busy" @click="save(true)">知道了</button>
-    </div>
-    <template v-if="mode !== 'notice'">
-      <header>
-        <div>
-          <small>CAREER / {{ ap }} AP</small>
-          <h2>生涯成就 · {{ count }} / 70</h2>
-          <strong v-if="wearing">称号 · {{ wearing }}</strong>
+  <AwardToast
+    v-if="book && !person && (fresh.length || book.newDrivers.length)"
+    :awards="fresh"
+    :drivers="book.newDrivers"
+  />
+  <template v-if="mode === 'summary'">
+    <slot name="identity" :wearing="wearing" />
+    <div class="profile-points career-row">
+      <div class="totals">
+        <p>
+          当前总积分：<strong class="points-score">{{ balance }}</strong>
+        </p>
+        <p>
+          成就点数 AP<strong class="points-score">{{ book ? ap : '—' }}</strong>
+        </p>
+      </div>
+      <section class="showcase" aria-label="生涯成就">
+        <div class="summary-line">
+          <h3>生涯成就　{{ book ? count : '—' }} / 70</h3>
+          <RouterLink v-if="!person" to="/achievements" aria-label="查看全部成就与车手图鉴"
+            >查看全部 →</RouterLink
+          >
         </div>
-        <div v-if="mode === 'summary'" class="medals">
+        <div v-if="display?.length" class="medals">
           <figure v-for="a in display" :key="a.id">
             <img :src="'/badges/' + a.id + '.svg'" alt="" />
             <figcaption>{{ a.name }}</figcaption>
           </figure>
         </div>
-        <RouterLink v-if="mode === 'summary' && !person" to="/achievements"
-          >成就与车手图鉴 →</RouterLink
-        >
-      </header>
+        <p v-else class="empty">
+          {{
+            message ||
+            (!book ? '加载中…' : person ? '暂未展示徽章' : '可在奖杯室选择最多 3 枚徽章展示')
+          }}
+        </p>
+      </section>
+    </div>
+  </template>
+  <section v-else-if="mode === 'full' && book" class="awards" aria-label="生涯成就">
+    <div class="race-card trophy-stats">
+      <div class="summary-line">
+        <h2>生涯成就　{{ count }} / 70</h2>
+        <strong>{{ ap }} AP</strong>
+      </div>
       <progress :value="count" max="70" aria-label="成就完成度" />
+      <small
+        >主页展示 {{ book.pins.length }} / 3 ·
+        {{
+          book.pins.length === 3 ? '已达上限，关闭一枚后可更换' : '点击已解锁徽章下方的开关即可展示'
+        }}</small
+      >
+    </div>
+    <nav>
+      <button v-for="g in groups" :key="g" :aria-pressed="tab === g" @click="chooseTab(g)">
+        {{ g }}
+      </button>
+    </nav>
+    <template v-if="tab === '图鉴'">
+      <template v-if="collection"
+        ><h2>车手图鉴 · {{ collection.collected }} / {{ collection.total }}</h2>
+        <div class="grid">
+          <article v-for="(d, i) in collection.rows" :key="i" :class="{ locked: !d.collected }">
+            <small>{{ d.collected ? '✓ 已收录' : '尚未收录' }} · 首秀 {{ d.year ?? '?' }}</small>
+            <h3>{{ d.name }}</h3>
+          </article>
+        </div>
+        <nav>
+          <button :disabled="page === 1" @click="browse(page - 1)">上一页</button>{{ page }} /
+          {{ Math.ceil(collection.total / 24)
+          }}<button :disabled="page * 24 >= collection.total" @click="browse(page + 1)">
+            下一页
+          </button>
+        </nav></template
+      >
     </template>
-    <template v-if="mode === 'full'">
-      <div class="controls">
-        <label
-          >佩戴称号
-          <select v-model="title">
-            <option value="">不佩戴</option>
-            <option v-for="a in unlocked.filter((a) => a.title)" :key="a.id" :value="a.id">
-              {{ a.title }}
-            </option>
-          </select></label
+    <div v-else class="grid">
+      <article v-for="a in shown" :key="a.id" :class="{ locked: !a.earned }">
+        <small>{{ a.tier }} · {{ a.ap }} AP</small>
+        <img
+          :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.svg'"
+          alt=""
+        />
+        <h3>{{ a.name }}</h3>
+        <p>{{ a.condition }}</p>
+        <small v-if="a.title">称号 · {{ a.title }}</small>
+        <button
+          v-if="a.earned"
+          class="toggle"
+          role="switch"
+          :aria-label="a.name + ' 主页展示'"
+          :aria-checked="book.pins.includes(a.id)"
+          :disabled="busy || (book.pins.length >= 3 && !book.pins.includes(a.id))"
+          @click="togglePin(a.id)"
         >
-        <button :disabled="busy" @click="save()">保存展示 · {{ pins.length }} / 3</button
-        ><small>未选择时自动展示最近解锁的三枚</small>
-      </div>
-      <nav>
-        <button v-for="g in groups" :key="g" :aria-pressed="tab === g" @click="chooseTab(g)">
-          {{ g }}
-        </button>
-      </nav>
-      <template v-if="tab === '图鉴'">
-        <template v-if="collection"
-          ><h2>车手图鉴 · {{ collection.collected }} / {{ collection.total }}</h2>
-          <div class="grid">
-            <article v-for="(d, i) in collection.rows" :key="i" :class="{ locked: !d.collected }">
-              <small>{{ d.collected ? '✓ 已收录' : '尚未收录' }} · 首秀 {{ d.year ?? '?' }}</small>
-              <h3>{{ d.name }}</h3>
-            </article>
-          </div>
-          <nav>
-            <button :disabled="page === 1" @click="browse(page - 1)">上一页</button>{{ page }} /
-            {{ Math.ceil(collection.total / 24)
-            }}<button :disabled="page * 24 >= collection.total" @click="browse(page + 1)">
-              下一页
-            </button>
-          </nav></template
+          <span aria-hidden="true" />已解锁 · 主页展示</button
+        ><template v-else-if="!a.id.startsWith('S')"
+          ><progress :value="a.value" :max="a.target" :aria-label="a.name" />{{ a.value }} /
+          {{ a.target }}</template
         >
-      </template>
-      <div v-else class="grid">
-        <article v-for="a in shown" :key="a.id" :class="{ locked: !a.earned }">
-          <small>{{ a.tier }} · {{ a.ap }} AP</small>
-          <img
-            :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.svg'"
-            alt=""
-          />
-          <h3>{{ a.name }}</h3>
-          <p>{{ a.condition }}</p>
-          <small v-if="a.title">称号 · {{ a.title }}</small>
-          <label v-if="a.earned"
-            ><input
-              v-model="pins"
-              type="checkbox"
-              :value="a.id"
-              :disabled="pins.length >= 3 && !pins.includes(a.id)"
-            />
-            已解锁 · 主页展示</label
-          >
-          <template v-else-if="!a.id.startsWith('S')"
-            ><progress :value="a.value" :max="a.target" :aria-label="a.name" />{{ a.value }} /
-            {{ a.target }}</template
-          >
-        </article>
-      </div>
-    </template>
-    <p v-if="message" role="status">{{ message }}</p>
+      </article>
+    </div>
+    <p v-if="message" class="save-error" role="alert" @click="message = ''">{{ message }}</p>
   </section>
   <p v-else-if="mode === 'full'" role="status">
     {{ message || '正在读取生涯…' }} <button v-if="message" @click="load">重试</button>
   </p>
 </template>
 <style scoped>
-.awards {
-  color: #161c32;
-  text-align: left;
+.awards,
+.career-row {
+  color: var(--ink);
   overflow-wrap: anywhere;
+  min-width: 0;
 }
-header,
-nav,
-.controls,
-.medals,
-.notice {
+.career-row,
+.totals,
+.summary-line,
+.awards nav {
   display: flex;
   align-items: center;
+  gap: clamp(16px, 3vw, 40px);
+}
+.career-row .totals p,
+.summary-line h2,
+.summary-line h3,
+.awards article h3,
+.awards article p,
+.medals figure {
+  margin: 0;
+}
+.totals {
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 12px 0;
 }
-header,
-.notice {
-  padding: 18px;
-  background: #151b30;
-  color: white;
-  border-left: 6px solid #e10600;
+.totals strong {
+  display: block;
+  margin-top: 8px;
+}
+.showcase {
+  flex: 1;
+  min-width: 0;
+  border-left: var(--stroke-data);
+  padding-left: clamp(16px, 3vw, 40px);
+}
+.summary-line {
   justify-content: space-between;
-  border-radius: 0 18px 0 0;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 800;
 }
-a {
-  color: inherit;
+.summary-line a {
+  color: var(--blue-ink);
+}
+.summary-line a:hover {
   text-decoration: underline;
 }
-h2,
-h3,
-p,
-figure {
-  margin: 4px 0;
-}
-figure {
-  font-size: 12px;
+.medals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   text-align: center;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 800;
 }
-button,
-select {
-  color: #141b30;
-  background: white;
-  border: 2px solid #141b30;
-  border-radius: 8px;
-  padding: 9px 14px;
-  font-weight: 700;
-  cursor: pointer;
+.medals img {
+  width: clamp(54px, 7vw, 92px);
+  margin: 0 auto 6px;
 }
-button:disabled {
-  opacity: 0.5;
+.empty,
+.awards small {
+  color: var(--muted-ink);
 }
-button[aria-pressed='true'],
-.controls button {
-  background: #ba120c;
-  color: white;
+.trophy-stats {
+  background: var(--profile-surface);
+  display: grid;
+  gap: 12px;
+}
+.trophy-stats strong {
+  font-size: clamp(18px, 3vw, 30px);
+  font-weight: 900;
+}
+.awards nav {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0;
+}
+.awards nav button[aria-pressed='true'] {
+  background: var(--surface-blue);
+  color: var(--blue-ink);
+  box-shadow: 2px 2px var(--shadow-color);
+  border-color: var(--blue-ink);
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr));
+  gap: 18px;
 }
-article {
+.awards article {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 8px;
   text-align: center;
-  gap: 6px;
-  padding: 16px;
-  background: #fff7df;
-  border: 2px solid #141b30;
-  border-radius: 18px 4px;
-  box-shadow: 0 4px #141b30;
+  padding: 18px 14px;
+  background: var(--surface-gold);
+  border: var(--stroke-control);
+  border-radius: var(--radius-card);
+  box-shadow: 3px 4px var(--shadow-color);
 }
-article label {
-  margin-top: auto;
-  cursor: pointer;
+.awards article.locked {
+  background: var(--surface-muted);
 }
-.locked {
-  background: #f4f4f4;
+.awards article img {
+  width: 112px;
 }
 .locked img {
   filter: grayscale(1);
-  opacity: 0.58;
+  opacity: 0.6;
 }
-progress {
+.awards article small {
+  font-weight: 700;
+}
+.awards progress {
+  appearance: none;
   width: 100%;
-  accent-color: #ce170e;
-  height: 10px;
+  height: 9px;
+  overflow: hidden;
+  border: none;
+  border-radius: 8px;
+  background: var(--line);
+  margin-top: auto;
 }
-img {
-  width: 116px;
-  display: block;
-  margin: auto;
+progress::-webkit-progress-bar {
+  background: var(--line);
 }
-figure img {
-  width: 70px;
+progress::-webkit-progress-value {
+  background: var(--green-ink);
 }
-small {
-  font-weight: 800;
-  letter-spacing: 0.05em;
+progress::-moz-progress-bar {
+  background: var(--green-ink);
+}
+.awards .toggle {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+}
+.toggle span {
+  display: flex;
+  align-items: center;
+  background: var(--muted-ink);
+  width: 36px;
+  height: 21px;
+  padding: 3px;
+  border-radius: 18px;
+}
+.toggle span:before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.awards .toggle[aria-checked='true'] {
+  background: var(--surface-success);
+  color: var(--green-ink);
+}
+.toggle[aria-checked='true'] span {
+  background: var(--green-ink);
+  justify-content: flex-end;
+}
+.awards .save-error {
+  position: fixed;
+  bottom: 24px;
+  right: 16px;
+  background: var(--surface-red);
+  color: var(--red-ink);
+  border: var(--stroke-control);
+  padding: 12px;
+  z-index: 100;
+}
+@media (max-width: 760px) {
+  .career-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .totals {
+    justify-content: space-around;
+  }
+  .showcase {
+    border-left: none;
+    border-top: var(--stroke-data);
+    padding: 16px 0 0;
+  }
+  .medals {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .awards nav button {
+    flex: auto;
+    padding: 8px 12px;
+  }
 }
 </style>

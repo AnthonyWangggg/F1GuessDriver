@@ -118,33 +118,38 @@ onBeforeUnmount(() => {
     <div v-if="error" role="alert">{{ error }} <button @click="load()">重试</button></div>
     <template v-if="data && !loading">
       <section class="race-card points-summary">
-        <div class="player-identity">
-          <span class="status-badge" :data-tone="data.person.kind === 'guest' ? 'blue' : 'gold'">{{
-            data.person.kind === 'guest' ? '游客车迷' : '官方车迷'
-          }}</span>
-          <h2>{{ data.person.displayName }}</h2>
-        </div>
-        <RouterLink
-          v-if="own && identitySession?.account"
-          to="/account"
-          class="button secondary profile-action"
+        <AwardPanel
+          mode="summary"
+          :person="own ? undefined : data.person.principalId"
+          :balance="data.balance"
         >
-          账号管理
-        </RouterLink>
-        <RouterLink
-          v-else-if="own && data.person.kind === 'guest' && identitySession?.enabled"
-          to="/account?mode=register"
-          class="button secondary profile-action"
-          >注册账号</RouterLink
-        >
-        <div class="profile-points">
-          <p>
-            当前总积分：<strong class="points-score">{{ data.balance }}</strong>
-          </p>
-        </div>
+          <template #identity="{ wearing }">
+            <div class="player-identity">
+              <span
+                class="status-badge"
+                :data-tone="data.person.kind === 'guest' ? 'blue' : 'gold'"
+                >{{ data.person.kind === 'guest' ? '游客车迷' : '官方车迷' }}</span
+              >
+              <strong v-if="wearing" class="career-title">✦ {{ wearing }}</strong>
+              <h2>{{ data.person.displayName }}</h2>
+            </div>
+            <RouterLink
+              v-if="own && identitySession?.account"
+              to="/account"
+              class="button secondary profile-action"
+            >
+              账号管理
+            </RouterLink>
+            <RouterLink
+              v-else-if="own && data.person.kind === 'guest' && identitySession?.enabled"
+              to="/account?mode=register"
+              class="button secondary profile-action"
+              >注册账号</RouterLink
+            >
+          </template>
+        </AwardPanel>
       </section>
       <PointsTrend :principal-id="data.person.principalId" :today="data.today" />
-      <AwardPanel mode="summary" :person="own ? undefined : data.person.principalId" />
       <section v-if="own" aria-label="我的游戏历史">
         <h2>游戏历史</h2>
         <label

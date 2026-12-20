@@ -538,12 +538,9 @@ label {
   padding-top: 16px;
   border-top: var(--stroke-data);
 }
-.points-summary .profile-points p {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0;
+.points-summary .career-title {
+  margin-inline-start: 14px;
+  font-size: 16px;
 }
 .points-summary .player-identity {
   min-width: 0;

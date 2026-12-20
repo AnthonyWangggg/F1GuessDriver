@@ -51,10 +51,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect((await service.search('%')).drivers).toEqual([])
         expect((await service.search('比利时车队')).drivers).toEqual([])
         expect((await service.search('彭斯克车队')).drivers).toEqual([])
-        const withdrawn = await service.search('Julian Bailey')
-        expect(
-          withdrawn.drivers.find((d) => d.id === 'jolpica:driver:bailey')?.displayNameZh,
-        ).toBeNull()
+        const bailey = await service.search('Julian Bailey')
+        expect(bailey.drivers.find((d) => d.id === 'jolpica:driver:bailey')?.displayNameZh).toBe(
+          '朱利安·贝利',
+        )
         expect((await service.search('安东内利')).drivers.map((d) => d.id)).toContain(
           'jolpica:driver:antonelli',
         )

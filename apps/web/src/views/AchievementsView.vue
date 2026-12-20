@@ -6,7 +6,7 @@ import AwardPanel from '../components/AwardPanel.vue'
 <template>
   <AppHeader />
   <main class="shell points-page" id="main-content">
-    <RouterLink to="/profile">← 我的主页</RouterLink>
+    <RouterLink class="button secondary back-link" to="/profile">← 返回我的主页</RouterLink>
     <h1>奖杯室</h1>
     <AwardPanel mode="full" />
   </main>
