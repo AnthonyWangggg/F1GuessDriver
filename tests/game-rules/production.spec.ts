@@ -1,10 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { parseEnv } from '../../apps/server/src/config/env.js'
 import { encryptBackup, decryptBackup, assertRestoreTarget } from '../../scripts/lib/backup.js'
 import { prohibited, secretRules } from '../../scripts/lib/release-policy.js'
 import { buildApp } from '../../apps/server/src/app.js'
 describe('Production safeguards', () => {
+  it('includes every packaged deployment template in the Linux source archive', () => {
+    const client = readFileSync('scripts/dual/deploy.mjs', 'utf8')
+    const scopes = client.slice(
+      client.indexOf('const scopes = ['),
+      client.indexOf('const deny = ['),
+    )
+    const pack = readFileSync('scripts/release-pack.ts', 'utf8')
+    const paths = [...pack.matchAll(/'deploy\/[^']+'/g)].map(([path]) => path)
+    expect(paths).toContain("'deploy/achievements-roles.sql.example'")
+    for (const path of paths) expect(scopes).toContain(path)
+  })
   it('separates liveness from readiness and sanitizes oversized requests', async () => {
     const app = buildApp()
     try {
