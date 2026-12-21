@@ -796,6 +796,9 @@ dialog::backdrop {
 .announcement .dialog-heading {
   align-items: center;
 }
+.announcement .dialog-heading h2 {
+  --focus-ring: none;
+}
 .race-dialog-body {
   min-width: 0;
   overflow: auto;
