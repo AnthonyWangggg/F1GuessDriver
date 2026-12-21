@@ -783,6 +783,22 @@ dialog::backdrop {
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
+.race-dialog.announcement {
+  width: min(600px, calc(100vw - 32px));
+  inset: var(--visual-top) 0 auto;
+  top: calc(var(--visual-top) + var(--visual-height) / 2);
+  transform: translateY(-50%);
+}
+.announcement .race-dialog-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.announcement .dialog-heading {
+  align-items: center;
+}
+.announcement .dialog-heading h2 {
+  --focus-ring: none;
+}
 .race-dialog-body {
   min-width: 0;
   overflow: auto;
