@@ -126,6 +126,7 @@ for (const file of [
   'deploy/points-roles.sql.example',
   'deploy/points-activation.sql.example',
   'deploy/bo3-roles.sql.example',
+  'deploy/achievements-roles.sql.example',
   'deploy/v3-migration-owner.sql.example',
   'deploy/v3-database-finalization.md',
 ])

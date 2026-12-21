@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import type { PointsProfile, PointsHistory } from '@f1/shared'
@@ -117,41 +118,49 @@ onBeforeUnmount(() => {
     <div v-if="error" role="alert">{{ error }} <button @click="load()">重试</button></div>
     <template v-if="data && !loading">
       <section class="race-card points-summary">
-        <div class="player-identity">
-          <span class="status-badge" :data-tone="data.person.kind === 'guest' ? 'blue' : 'gold'">{{
-            data.person.kind === 'guest' ? '游客车迷' : '官方车迷'
-          }}</span>
-          <h2>{{ data.person.displayName }}</h2>
-        </div>
-        <RouterLink
-          v-if="own && identitySession?.account"
-          to="/account"
-          class="button secondary profile-action"
+        <AwardPanel
+          mode="summary"
+          :person="own ? undefined : data.person.principalId"
+          :balance="data.balance"
         >
-          账号管理
-        </RouterLink>
-        <RouterLink
-          v-else-if="own && data.person.kind === 'guest' && identitySession?.enabled"
-          to="/account?mode=register"
-          class="button secondary profile-action"
-          >注册账号</RouterLink
-        >
-        <div class="profile-points">
-          <p>
-            当前总积分：<strong class="points-score">{{ data.balance }}</strong>
-          </p>
-        </div>
+          <template #identity="{ wearing }">
+            <div class="player-identity">
+              <span
+                class="status-badge"
+                :data-tone="data.person.kind === 'guest' ? 'blue' : 'gold'"
+                >{{ data.person.kind === 'guest' ? '游客车迷' : '官方车迷' }}</span
+              >
+              <strong v-if="wearing" class="career-title">✦ {{ wearing }}</strong>
+              <h2>{{ data.person.displayName }}</h2>
+            </div>
+            <RouterLink
+              v-if="own && identitySession?.account"
+              to="/account"
+              class="button secondary profile-action"
+            >
+              账号管理
+            </RouterLink>
+            <RouterLink
+              v-else-if="own && data.person.kind === 'guest' && identitySession?.enabled"
+              to="/account?mode=register"
+              class="button secondary profile-action"
+              >注册账号</RouterLink
+            >
+          </template>
+        </AwardPanel>
       </section>
       <PointsTrend :principal-id="data.person.principalId" :today="data.today" />
-      <section v-if="own" aria-label="我的游戏历史">
-        <h2>游戏历史</h2>
-        <label
-          >记录类型
-          <select v-model="mode" @change="loadHistory(true)">
-            <option value="">全部</option>
-            <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
-          </select></label
-        >
+      <section v-if="own" class="race-card points-panel" aria-label="我的游戏历史">
+        <header class="points-heading">
+          <h2>游戏历史</h2>
+          <label
+            >记录类型
+            <select v-model="mode" @change="loadHistory(true)">
+              <option value="">全部</option>
+              <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
+            </select></label
+          >
+        </header>
         <p v-if="historyLoading" role="status">正在读取历史…</p>
         <p v-if="historyError" role="alert">{{ historyError }}</p>
         <template v-if="records && !historyLoading"

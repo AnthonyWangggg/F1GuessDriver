@@ -34,7 +34,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }
         const journalPath = join(folder, 'meta', '_journal.json')
         const journal = JSON.parse(await readFile(journalPath, 'utf8')) as { entries: unknown[] }
-        expect(journal.entries).toHaveLength(15)
+        expect(journal.entries).toHaveLength(16)
         expect(journal.entries[8]).toMatchObject({ idx: 8, tag: '0008_random_matches' })
         expect(journal.entries[9]).toMatchObject({ idx: 9, tag: '0009_identity_v1' })
         expect(journal.entries[10]).toMatchObject({ idx: 10, tag: '0010_points_v1' })

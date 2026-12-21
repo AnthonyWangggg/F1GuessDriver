@@ -53,70 +53,89 @@ onBeforeUnmount(() => generation++)
       </div>
       <span class="status-badge" data-tone="gold">积分账本 · 真实结算</span>
     </header>
-    <div class="points-controls">
-      <label
-        >榜单
-        <select v-model="kind" @change="changeKind">
-          <option value="total">总积分</option>
-          <option value="daily">每日积分变化</option>
-        </select></label
-      ><label v-if="kind === 'daily'"
-        >北京时间日期 <input v-model="date" type="date" required @change="load(true)" /></label
-      ><button :disabled="loading" @click="load()">刷新</button>
-    </div>
-    <p v-if="loading" role="status">正在读取排行榜…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <template v-if="data && !loading">
-      <p v-if="data.currentUser" class="notice">
-        我的排名：P{{ data.currentUser.rank }} · {{ data.currentUser.score }} 分
-      </p>
-      <p v-else>
-        {{
-          kind === 'daily'
-            ? '当前身份当日没有结算记录，暂无排名。'
-            : '登录或开始游戏后可查看当前身份排名。'
-        }}
-      </p>
-      <p v-if="kind === 'daily'">历史日榜可能因跨日完成的挑战而更新。</p>
-      <div class="points-table">
-        <table>
-          <caption>
-            {{
-              kind === 'total' ? '总积分排名' : `${data.date} 积分变化排名`
-            }}
-          </caption>
-          <thead>
-            <tr>
-              <th>名次</th>
-              <th>用户</th>
-              <th>{{ kind === 'total' ? '总积分' : '实际变化' }}</th>
-              <th>结算次数</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in data.rows"
-              :key="row.principalId"
-              :data-self="row.principalId === data.currentUser?.principalId"
-              :data-rank="row.rank <= 3 ? row.rank : undefined"
-            >
-              <td>P{{ row.rank }}</td>
-              <td>
-                <RouterLink :to="`/profiles/${row.principalId}`">{{ row.displayName }}</RouterLink>
-              </td>
-              <td>{{ row.score }}</td>
-              <td>{{ row.eventCount }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-if="!data.rows.length">还没有积分记录。</p>
+    <section class="race-card points-panel" aria-label="积分榜">
       <div class="points-controls">
-        <button :disabled="page <= 1" @click="next(-1)">上一页</button
-        ><span>第 {{ page }} 页 · {{ data.total }} 位用户</span
-        ><button :disabled="page * data.pageSize >= data.total" @click="next(1)">下一页</button>
+        <label
+          >榜单
+          <select v-model="kind" @change="changeKind">
+            <option value="total">总积分</option>
+            <option value="daily">每日积分变化</option>
+          </select></label
+        ><label v-if="kind === 'daily'"
+          >北京时间日期 <input v-model="date" type="date" required @change="load(true)" /></label
+        ><button :disabled="loading" @click="load()">刷新</button>
       </div>
-    </template>
+      <p v-if="loading" role="status">正在读取排行榜…</p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <template v-if="data && !loading">
+        <p v-if="data.currentUser" class="notice">
+          我的排名：P{{ data.currentUser.rank }} · {{ data.currentUser.score }} 分
+        </p>
+        <p v-else>
+          {{
+            kind === 'daily'
+              ? '当前身份当日没有结算记录，暂无排名。'
+              : '登录或开始游戏后可查看当前身份排名。'
+          }}
+        </p>
+        <p v-if="kind === 'daily'">历史日榜可能因跨日完成的挑战而更新。</p>
+        <div class="points-table">
+          <table>
+            <caption>
+              {{
+                kind === 'total' ? '总积分排名' : `${data.date} 积分变化排名`
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th>名次</th>
+                <th>用户</th>
+                <th>展示成就</th>
+                <th>{{ kind === 'total' ? '总积分' : '实际变化' }}</th>
+                <th>结算次数</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in data.rows"
+                :key="row.principalId"
+                :data-self="row.principalId === data.currentUser?.principalId"
+                :data-rank="row.rank <= 3 ? row.rank : undefined"
+              >
+                <td>P{{ row.rank }}</td>
+                <td>
+                  <RouterLink :to="`/profiles/${row.principalId}`">{{
+                    row.displayName
+                  }}</RouterLink>
+                </td>
+                <td>
+                  <div class="rank-badges" v-if="row.badges?.length">
+                    <img
+                      v-for="badge in row.badges"
+                      :key="badge.id"
+                      :src="'/badges/' + badge.id + '.svg'"
+                      :alt="badge.name"
+                      :title="badge.name"
+                      width="36"
+                      height="36"
+                    />
+                  </div>
+                  <span v-else aria-label="未展示成就">—</span>
+                </td>
+                <td>{{ row.score }}</td>
+                <td>{{ row.eventCount }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="!data.rows.length">还没有积分记录。</p>
+        <div class="points-controls">
+          <button :disabled="page <= 1" @click="next(-1)">上一页</button
+          ><span>第 {{ page }} 页 · {{ data.total }} 位用户</span
+          ><button :disabled="page * data.pageSize >= data.total" @click="next(1)">下一页</button>
+        </div>
+      </template>
+    </section>
   </main>
   <AppFooter />
 </template>

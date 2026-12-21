@@ -16,7 +16,7 @@ export async function loadPointsCapabilities() {
 }
 export const getLeaderboard = (kind: 'total' | 'daily', page: number, date?: string) =>
   request(
-    `/v3/leaderboards/${kind}?page=${page}${kind === 'daily' && date ? '&date=' + encodeURIComponent(date) : ''}`,
+    `/v3/leaderboards/${kind}?showcase=1&page=${page}${kind === 'daily' && date ? '&date=' + encodeURIComponent(date) : ''}`,
     pointsLeaderboardSchema,
   )
 export const getPointsProfile = (id?: string) =>

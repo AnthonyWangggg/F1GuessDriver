@@ -18,6 +18,7 @@ import { IdentityCipher, type IdentityKey } from './identity/crypto.js'
 import { MockMailAdapter, type MailAdapter } from './identity/mail.js'
 import { registerIdentity } from './identity/http.js'
 import { registerPoints } from './points/http.js'
+import { registerAchievements } from './achievements/http.js'
 import { registerModes } from './modes/http.js'
 import type { ModeClock } from './modes/service.js'
 import { Bo3Service } from './bo3/service.js'
@@ -172,6 +173,8 @@ export function buildApp({
   registerIdentity(app, database, identity, secureCookie, allowedOrigins, legacyIdentityFixture)
   if (pointsEnabled && !database) throw new Error('Points require a migrated database')
   registerPoints(app, database, pointsEnabled, allowedOrigins, legacyGameFixtures)
+  if (identity && database && pointsEnabled)
+    registerAchievements(app, database, allowedOrigins, datasetVersion)
   if ((bo3Enabled || bo3RecoveryEnabled) && (!database || !identityEncryptionKey))
     throw new Error('BO3 requires database and identity encryption key')
   if (bo3TestService && process.env.NODE_ENV !== 'test')

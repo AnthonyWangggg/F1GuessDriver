@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   POINTS_CONTRACT,
-  pointsPageQuerySchema,
+  leaderboardQuerySchema,
   pointsDailyQuerySchema,
   pointsHistoryQuerySchema,
   pointsYearQuerySchema,
@@ -46,7 +46,7 @@ export function registerPoints(
     )
   }
   app.get('/api/v3/leaderboards/total', (request) => {
-    const query = parseRequest(pointsPageQuerySchema, request.query)
+    const query = parseRequest(leaderboardQuerySchema, request.query)
     return read(request, false, (tx, who) => leaderboard(tx, query, who?.id ?? null))
   })
   app.get('/api/v3/leaderboards/daily', (request) => {
@@ -59,7 +59,7 @@ export function registerPoints(
             (await tx.execute<{ now: string }>(sql`SELECT clock_timestamp() AS now`)).rows[0]!.now,
           ),
         )
-      return leaderboard(tx, { page: query.page, pageSize: query.pageSize }, who?.id ?? null, date)
+      return leaderboard(tx, query, who?.id ?? null, date)
     })
   })
   app.get('/api/v3/profiles/:principalId', (request) => {

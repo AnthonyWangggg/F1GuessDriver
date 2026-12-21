@@ -5,6 +5,7 @@ export * from './daily.js'
 export * from './matching.js'
 export * from './identity.js'
 export * from './points.js'
+export * from './achievements.js'
 export * from './modes.js'
 
 // Liveness only; database readiness is a separate concern.

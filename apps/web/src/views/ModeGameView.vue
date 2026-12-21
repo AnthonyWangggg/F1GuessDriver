@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AwardPanel from '../components/AwardPanel.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
@@ -266,6 +267,7 @@ onBeforeUnmount(() => generation++)
           }}
         </h2>
         <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
+        <AwardPanel mode="notice" :key="game.id" />
         <p v-if="!profile">{{ driverName(game.answer) }}</p>
         <AnswerProfileCard
           :profile="profile"

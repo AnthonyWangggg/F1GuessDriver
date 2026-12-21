@@ -185,7 +185,18 @@ try {
   )
   const runtime = new URL(url)
   await admin.db.execute(
-    sql`GRANT SELECT ON bo3_series,bo3_players,bo3_round_players TO f1_modes_test_app`,
+    sql`GRANT SELECT ON bo3_series,bo3_players,bo3_round_players,bo3_rounds,bo3_events,bo3_guesses TO f1_modes_test_app`,
+  )
+  await admin.db.execute(
+    sql`GRANT EXECUTE ON FUNCTION bo3_participation(uuid) TO f1_modes_test_app`,
+  )
+  await admin.db.execute(
+    sql.raw(
+      (await readFile('deploy/achievements-roles.sql.example', 'utf8')).replaceAll(
+        /\bf1_app\b/g,
+        role,
+      ),
+    ),
   )
   runtime.username = role
   runtime.password = ''

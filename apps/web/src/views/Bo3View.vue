@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import type { PublicDriver, AnswerProfile, Bo3Series } from '@f1/shared'
@@ -502,6 +503,7 @@ onBeforeUnmount(() => {
         <p v-if="finished && store.error" role="alert">{{ store.error }}</p>
         <p class="race-number">{{ finished ? '最终比分' : '当前比分' }} {{ score }}</p>
         <p v-if="finished">{{ points }}</p>
+        <AwardPanel mode="notice" v-if="finished" />
         <p v-if="round.answer && !profile">本局答案：{{ driverName(round.answer) }}</p>
         <p v-if="!finished">{{ seconds(round.resultUntil) }} 秒后进入下一局</p>
         <AnswerProfileCard

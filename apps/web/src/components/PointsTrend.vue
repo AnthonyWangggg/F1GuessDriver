@@ -77,7 +77,7 @@ onBeforeUnmount(() => generation++)
 <template>
   <section
     ref="panel"
-    class="trend-panel activity-panel"
+    class="race-card points-panel activity-panel"
     @keydown.esc="selected = ''"
     aria-label="积分日历"
   >
@@ -164,7 +164,6 @@ onBeforeUnmount(() => generation++)
 </template>
 <style scoped>
 .activity-panel {
-  background: var(--calendar-surface);
   position: relative;
 }
 .activity-heading {

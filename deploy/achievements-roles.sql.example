@@ -1,0 +1,3 @@
+GRANT SELECT ON achievement_indy TO f1_app;
+GRANT SELECT, INSERT, UPDATE(seen) ON achievement_unlocks, driver_collection TO f1_app;
+GRANT SELECT, INSERT, DELETE ON achievement_showcase TO f1_app;

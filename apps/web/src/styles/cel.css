@@ -538,12 +538,9 @@ label {
   padding-top: 16px;
   border-top: var(--stroke-data);
 }
-.points-summary .profile-points p {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0;
+.points-summary .career-title {
+  margin-inline-start: 14px;
+  font-size: 16px;
 }
 .points-summary .player-identity {
   min-width: 0;
@@ -568,14 +565,54 @@ label {
   max-width: 100%;
   max-height: 280px;
 }
-.trend-panel {
-  border: var(--stroke-data);
-  background: var(--surface);
-  border-radius: var(--radius-card);
-  padding: 20px;
+.points-page .points-panel {
+  background: var(--profile-surface);
 }
-.trend-panel .points-table {
+.points-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.points-heading h2,
+.points-panel > .points-controls:first-child {
+  margin: 0;
+}
+.points-panel > .points-controls:last-child {
   margin-bottom: 0;
+}
+.points-panel .points-table {
+  border: var(--stroke-control);
+}
+.points-panel .points-table table {
+  min-width: 560px;
+}
+.points-panel .points-table td:nth-child(2) {
+  min-width: 144px;
+}
+.points-panel .points-table td:last-child {
+  white-space: nowrap;
+}
+.points-panel .points-table th {
+  border-bottom: var(--stroke-control);
+}
+.rank-badges {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+}
+.rank-badges img {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .rank-badges {
+    gap: 2px;
+  }
+  .rank-badges img {
+    width: 28px;
+    height: 28px;
+  }
 }
 .game-main > h1 {
   margin-block: 16px;
