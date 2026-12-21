@@ -81,7 +81,7 @@ onMounted(() => {
             {
               id: 'quick',
               name: '快速游戏',
-              description: '自由选择难度，八次猜测找出车手。随时继续，不计积分。',
+              description: '自由选择难度，用 8～12 次猜测找出车手。随时继续，不计积分。',
               available: modes.capabilities?.quick,
             },
             {

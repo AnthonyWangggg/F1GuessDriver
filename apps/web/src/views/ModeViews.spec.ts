@@ -14,6 +14,8 @@ vi.mock('../services/modes', () => ({
   modesApi: {
     capabilities: vi.fn(),
     quick: vi.fn(),
+    assist: vi.fn(),
+    catalog: vi.fn(),
     quickGuess: vi.fn(),
     quickReveal: vi.fn(),
     daily: vi.fn(),
@@ -86,6 +88,36 @@ async function render(path: string) {
   await flushPromises()
   return { wrapper, router }
 }
+
+it('restores final candidates, waits for explicit submission and shows assisted settlement', async () => {
+  const game = { ...fixtureGame(), attemptsUsed: 9, attemptsRemaining: 1, maxAttempts: 10 }
+  const assist = {
+    hints: [],
+    finalists: Array.from({ length: 5 }, (_, i) => ({ ...driver, id: driver.id + i })),
+  }
+  const result = { contract: 'quick-v2' as const, revision: 3, game, assist }
+  vi.mocked(modesApi.quick).mockResolvedValueOnce(result)
+  vi.mocked(modesApi.quickGuess).mockResolvedValueOnce({
+    ...result,
+    game: {
+      ...game,
+      attemptsUsed: 10,
+      attemptsRemaining: 0,
+      status: 'won',
+      answer: assist.finalists[0]!,
+    },
+  })
+  const { wrapper } = await render('/quick/' + game.id)
+  const buttons = wrapper.findAll('.quick-tools [aria-live] button')
+  expect(buttons).toHaveLength(5)
+  await buttons[0]!.trigger('click')
+  expect(modesApi.quickGuess).not.toHaveBeenCalled()
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('绝地翻盘')
+  expect(wrapper.text()).toContain('已使用最后一圈')
+  expect(wrapper.find('.quick-tools').exists()).toBe(false)
+})
 it('keeps the exact request key after an unknown outcome and locks changing the driver until synchronized', async () => {
   vi.mocked(modesApi.quickGuess)
     .mockRejectedValueOnce(new ApiError('NETWORK_ERROR'))

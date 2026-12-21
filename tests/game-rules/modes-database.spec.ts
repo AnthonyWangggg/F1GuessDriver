@@ -311,16 +311,57 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
     expect((await admin.db.execute(sql`SELECT * FROM daily_v2_entries`)).rows).toHaveLength(0)
   })
   it.each(['beginner', 'normal', 'historical'])(
-    'new quick %s has eight guesses and no hidden answer',
+    'new quick %s uses its difficulty limit and no hidden answer',
     async (difficulty) => {
       const b = await visitor(),
         result = await create(b, difficulty)
-      expect(result.game.maxAttempts).toBe(8)
+      expect(result.game.maxAttempts).toBe(
+        difficulty === 'beginner' ? 8 : difficulty === 'normal' ? 10 : 12,
+      )
       expect(result.game.answer).toBeUndefined()
       expect(await balance(b)).toBe(0)
       expect((await admin.db.execute(sql`SELECT * FROM points_ledger`)).rows).toHaveLength(0)
     },
   )
+
+  it('locks hints and final five to the owner, restores and accepts a twelfth guess', async () => {
+    const b = await visitor(),
+      other = await visitor(),
+      { game } = await create(b, 'historical')
+    const path = '/quick/games/' + game.id
+    const target = (
+      await admin.db.execute<{ id: string }>(
+        sql`SELECT answer_driver_id AS id FROM game_sessions WHERE id=${game.id}`,
+      )
+    ).rows[0]!.id
+    const ids = await wrong(target, 11)
+    expect((await other.get(path + '/catalog')).statusCode).toBe(404)
+    expect((await b.get(path + '/catalog')).json()).toHaveLength(18)
+    const hint = { kind: 'hint', expectedHints: 0, attempt: 3 }
+    expect((await b.post(path + '/assist', { ...hint, attempt: 0 })).statusCode).toBe(409)
+    for (const driverId of ids.slice(0, 3))
+      expect((await b.post(path + '/guess', { driverId })).statusCode).toBe(200)
+    expect((await other.post(path + '/assist', hint)).statusCode).toBe(404)
+    const concurrent = await Promise.all([
+      b.post(path + '/assist', hint),
+      b.post(path + '/assist', hint),
+    ])
+    expect(concurrent.map((r) => r.statusCode).sort()).toEqual([200, 409])
+    const final = { kind: 'final', expectedHints: 1, attempt: 11 }
+    expect((await b.post(path + '/assist', { ...final, attempt: 3 })).statusCode).toBe(409)
+    for (const driverId of ids.slice(3))
+      expect((await b.post(path + '/guess', { driverId })).statusCode).toBe(200)
+    const result = quickGameSchema.parse((await b.post(path + '/assist', final)).json())
+    const picks = result.assist!.finalists!.map((r) => r.id)
+    expect(new Set(picks).size).toBe(5)
+    expect(picks).toContain(target)
+    expect(picks.some((id) => ids.includes(id))).toBe(false)
+    expect(result.game.answer).toBeUndefined()
+    expect((await b.get(path)).json().assist).toEqual(result.assist)
+    expect((await b.post(path + '/assist', final)).statusCode).toBe(409)
+    expect((await b.post(path + '/guess', { driverId: target })).json().game.status).toBe('won')
+    expect((await b.post(path + '/assist', final)).statusCode).toBe(409)
+  })
   it('recovers multiple legacy ten-attempt games and completes the tenth after nine old guesses', async () => {
     const b = await visitor(),
       created = []
@@ -891,7 +932,7 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
         }
       const path = join(folder, 'meta', '_journal.json'),
         journal = JSON.parse(await readFile(path, 'utf8')) as { entries: unknown[] }
-      expect(journal.entries).toHaveLength(16)
+      expect(journal.entries).toHaveLength(17)
       await writeFile(path, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 11) }))
       await migrate(upgraded.db, { migrationsFolder: folder, migrationsSchema: schema })
       for (const name of [

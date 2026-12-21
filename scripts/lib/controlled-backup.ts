@@ -33,7 +33,7 @@ export const directControlledPlan = z.strictObject({
   journal: z
     .array(z.strictObject({ hash, createdAt: z.string().regex(/^\d+$/) }))
     .min(1)
-    .max(15),
+    .max(17),
   expectedTables: z
     .array(z.string().regex(/^(public|drizzle)\.[a-z_][a-z0-9_]*$/))
     .min(1)

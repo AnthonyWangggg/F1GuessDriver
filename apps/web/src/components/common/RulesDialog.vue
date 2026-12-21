@@ -16,8 +16,8 @@ defineEmits<{ dismiss: [] }>()
           <span class="rules-icon"><img :src="book" alt="" width="24" height="24" /></span>公共规则
         </h3>
         <p>
-          输入中文或英文姓名，选择车手后提交。每局最多猜
-          <strong>8 次</strong>，猜中同一位车手即获胜。
+          输入中文或英文姓名，选择车手后提交。猜中同一位车手即获胜。每日挑战和 BO3 每局最多猜
+          <strong>8 次</strong>。
         </p>
         <p>
           <span class="rules-feedback"
@@ -47,7 +47,8 @@ defineEmits<{ dismiss: [] }>()
           <span class="rules-icon"><img :src="zap" alt="" width="24" height="24" /></span>快速游戏
         </h3>
         <p>
-          随时练习，<strong>不计积分</strong>。未结束的游戏可以继续；新开游戏前需确认结束旧局。「查看答案」需要再次确认，<strong>确认后立即结束本局，无法继续猜测</strong>。
+          新局按新手、普通、历史困难分别有 8、10、12
+          次机会。可手动筛选、按进度使用提示，最后一次可查看包含答案的五名候选。提示不扣次数。旧局沿用原规则。随时练习，<strong>不计积分</strong>。未结束的游戏可以继续；新开游戏前需确认结束旧局。「查看答案」需要再次确认，<strong>确认后立即结束本局，无法继续猜测</strong>。
         </p>
       </section>
       <section class="rules-section">

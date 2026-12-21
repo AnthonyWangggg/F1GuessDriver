@@ -1,3 +1,5 @@
+import { assistSchema, catalogSchema, hintSteps, type Assist } from '@f1/shared'
+import { nextHint, finalIds } from '../game/quick.js'
 import { and, eq, asc, desc, inArray, sql } from 'drizzle-orm'
 import {
   type Database,
@@ -114,11 +116,102 @@ export class ModesService {
     const game = await this.data.get(who.owner, id, tx, !this.legacyGameFixtures)
     const row = (
       await tx
-        .select({ revision: gameSessions.revision })
+        .select({ revision: gameSessions.revision, assist: gameSessions.quickAssist })
         .from(gameSessions)
         .where(eq(gameSessions.id, id))
     )[0]!
-    return quickGameSchema.parse({ contract: 'quick-v2', revision: row.revision, game })
+    return quickGameSchema.parse({
+      contract: 'quick-v2',
+      revision: row.revision,
+      game,
+      ...(row.assist ? { assist: row.assist } : {}),
+    })
+  }
+
+  async catalog(tx: IdentityTx, who: ModeIdentity, id: string) {
+    const { game, assist } = await this.quickGet(tx, who, id)
+    if (!assist || game.status !== 'playing')
+      throw new ApiError(409, 'ASSIST_UNAVAILABLE', '筛选不可用')
+    const rows = await this.data.eligibleSnapshots(
+      tx,
+      await this.data.version(tx, game.datasetVersion),
+    )
+    const names = new Map(
+      (
+        await tx
+          .select()
+          .from(drivers)
+          .where(
+            inArray(
+              drivers.id,
+              rows.map((r) => r.driverId),
+            ),
+          )
+      ).map((r) => [r.id, publicDriver(r)]),
+    )
+    return catalogSchema.parse(
+      rows.map((r) => ({
+        driver: names.get(r.driverId),
+        country: r.nationalityCode,
+        year: r.debutYear,
+        teams: r.constructorIds,
+        starts: r.raceStarts,
+        wins: r.wins,
+      })),
+    )
+  }
+  async assist(
+    tx: IdentityTx,
+    who: ModeIdentity,
+    id: string,
+    body: { kind: 'hint' | 'final'; expectedHints: number; attempt: number },
+  ) {
+    const [row] = await tx
+      .select()
+      .from(gameSessions)
+      .where(
+        and(
+          eq(gameSessions.id, id),
+          eq(gameSessions.ownerHash, who.owner),
+          eq(gameSessions.modeContract, 'quick-v2'),
+        ),
+      )
+      .for('update')
+    if (!row) throw new ApiError(404, 'GAME_NOT_FOUND', 'Game not found')
+    const { game } = await this.quickGet(tx, who, id)
+    const unavailable = () => new ApiError(409, 'ASSIST_UNAVAILABLE', '提示暂不可用，请同步对局')
+    if (!row.quickAssist || game.status !== 'playing' || game.attemptsUsed !== body.attempt)
+      throw unavailable()
+    const state: Assist = assistSchema.parse(row.quickAssist)
+    if (state.hints.length !== body.expectedHints || state.finalists) throw unavailable()
+    const target = await this.data.snapshot(tx, row.answerDriverId, game.datasetVersion)
+    if (body.kind === 'hint') {
+      const step = hintSteps[game.difficulty][state.hints.length]
+      if (!step || game.attemptsUsed < step) throw unavailable()
+      const hint = nextHint(
+        game,
+        target,
+        (await this.data.person(tx, target.driverId)).familyName,
+        state,
+      )
+      if (!hint) throw new ApiError(409, 'NO_MORE_HINTS', '其余提示已从猜测中获得')
+      state.hints.push(hint)
+    } else {
+      if (game.attemptsRemaining !== 1) throw unavailable()
+      const rows = await this.data.eligibleSnapshots(
+        tx,
+        await this.data.version(tx, game.datasetVersion),
+      )
+      const ids = finalIds(rows, target, new Set(game.guesses.map((g) => g.driver.id)))
+      if (!ids) throw unavailable()
+      state.finalists = []
+      for (const driver of ids) state.finalists.push(await this.data.person(tx, driver))
+    }
+    await tx
+      .update(gameSessions)
+      .set({ quickAssist: state, revision: row.revision + 1 })
+      .where(eq(gameSessions.id, id))
+    return this.quickGet(tx, who, id)
   }
   async quickCreate(
     tx: IdentityTx,

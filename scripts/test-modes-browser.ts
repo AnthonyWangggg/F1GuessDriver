@@ -8,7 +8,7 @@ import { createDatabase } from '@f1/database'
 import { sql } from 'drizzle-orm'
 import { buildApp } from '../apps/server/src/app.js'
 import { secret } from '../apps/server/src/identity/crypto.js'
-import { pointsProfileSchema } from '@f1/shared'
+import { pointsProfileSchema, quickGameSchema } from '@f1/shared'
 import { captureV3 } from './lib/v3-visual.js'
 const input = process.env.MODES_BROWSER_DATABASE_URL ?? process.env.MODES_TEST_DATABASE_URL,
   runtime = process.env.MODES_BROWSER_RUNTIME_URL ?? process.env.MODES_TEST_RUNTIME_URL
@@ -185,8 +185,12 @@ try {
   expect((await page.request.get(origin + '/api/games/' + old + '/answer-profile')).status()).toBe(
     409,
   )
-  await expect(page.getByText(/已使用 0 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 0 \/ 12 次/)).toBeVisible()
   const search = page.getByRole('combobox')
+  await page.getByRole('button', { name: '筛选车手' }).click()
+  await page.getByLabel('分站冠军数', { exact: true }).fill('0')
+  await page.locator('.results button').filter({ hasText: 'beta' }).first().click()
+  await expect(search).toHaveValue(/beta/i)
   await search.fill('beta')
   await expect(page.getByRole('option').first()).toBeVisible()
   await search.press('ArrowDown')
@@ -206,16 +210,16 @@ try {
   ).toBeVisible()
   await expect(search).toBeDisabled()
   await page.getByRole('button', { name: '重试同一次提交', exact: true }).click()
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   expect(
     (await admin.db.execute(sql`SELECT * FROM game_guesses WHERE game_id=${old}`)).rows,
   ).toHaveLength(1)
   await page.unroute('**/api/v3/quick/games/*/guess')
   await page.reload()
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   await captureV3(page, 'quick', page.getByRole('combobox'))
   checks.push(
-    'historical quick eight attempts, keyboard selection, lost-response idempotent retry and refresh',
+    'historical quick twelve attempts, keyboard selection, lost-response idempotent retry and refresh',
   )
   await page.goto(origin + '/play/quick')
   const resume = page
@@ -225,7 +229,7 @@ try {
   await resume.focus()
   await resume.press('Enter')
   await expect(page).toHaveURL(origin + '/quick/' + old)
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   await page.goto(origin + '/play/quick')
   await page
     .locator('.difficulty-card')
@@ -264,7 +268,7 @@ try {
     await input.press('Enter')
     await target.getByRole('button', { name: '提交猜测', exact: true }).click()
   }
-  for (const query of ['alpha', 'beta', '塞纳']) {
+  for (const query of ['gamma', 'beta', '塞纳']) {
     await chooseAndSubmit(query)
     await expect(page.getByRole('button', { name: '提交猜测', exact: true })).toBeDisabled()
   }
@@ -290,6 +294,10 @@ try {
   checks.push(
     'Chinese/English search, shared feedback table, four widths and sticky submit in reduced keyboard-sized viewport',
   )
+  await page.getByRole('button', { name: '使用提示' }).click()
+  await expect(page.locator('.quick-tools [aria-live] p')).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('.quick-tools [aria-live] p')).toHaveCount(1)
   let completedDaily = ''
   for (const name of ['新手模式', '普通模式', '历史困难']) {
     await page.goto(origin + '/play/daily')
@@ -307,7 +315,12 @@ try {
     expect((await page.request.get(answerPath)).status()).toBe(409)
     const guessPath = origin + '/api/v3/daily/entries/' + id + '/guess'
     const settled = page.waitForResponse((response) => response.url() === guessPath)
-    await chooseAndSubmit(answer.split(':')[2]!.replaceAll('_', ' '))
+    await chooseAndSubmit(
+      answer
+        .split(':')[2]!
+        .replace(/^identity_/, '')
+        .replaceAll('_', ' '),
+    )
     const first = await settled
     expect(first.status()).toBe(200)
     const replay = await page.request.post(guessPath, {
@@ -583,8 +596,12 @@ try {
         ...liveRanks,
         currentUser: null,
         total: 4,
-        rows: liveRanks.rows.slice(0, 4).map((row: Record<string, unknown>, i: number) => ({
-          ...row,
+        rows: Array.from({ length: 4 }, (_, i) => ({
+          ...(liveRanks.rows[i] ?? {
+            ...liveRanks.rows[0],
+            principalId: randomUUID(),
+            displayName: 'Fixture ' + i,
+          }),
           rank: [1, 2, 3, 3][i],
           score: [3, 2, 1, 1][i],
         })),
@@ -692,8 +709,43 @@ try {
       )
     ).rows[0]!.answer
     await independent.goto(origin + '/quick/' + current)
-    await chooseAndSubmit(answer.split(':')[2]!.replaceAll('_', ' '), independent)
+    const snapshot = async () =>
+      quickGameSchema.parse(
+        await (await independent.request.get(origin + '/api/v3/quick/games/' + current)).json(),
+      )
+    const { game } = await snapshot()
+    const submit = independent.getByRole('button', { name: '提交猜测', exact: true })
+    const targetName = (
+      await admin.db.execute<{ name: string }>(
+        sql`SELECT family_name AS name FROM drivers WHERE id=${answer}`,
+      )
+    ).rows[0]!.name
+    for (let used = game.attemptsUsed; used < game.maxAttempts - 1; used++) {
+      await independent.getByRole('button', { name: '筛选车手' }).click()
+      const results = independent.locator('.quick-tools .results button')
+      await expect(results.first()).toBeVisible()
+      await results.filter({ hasNotText: targetName }).first().click()
+      await submit.click()
+      await expect(
+        independent.getByText('已使用 ' + (used + 1) + ' / ' + game.maxAttempts + ' 次', {
+          exact: false,
+        }),
+      ).toBeVisible()
+    }
+    await independent.getByRole('button', { name: /最后一圈/ }).click()
+    const picks = independent.locator('.quick-tools [aria-live] button')
+    await expect(picks).toHaveCount(5)
+    const state = await snapshot()
+    expect(state.game.answer).toBeUndefined()
+    const index = state.assist!.finalists!.findIndex((r) => r.id === answer)
+    expect(index).toBeGreaterThanOrEqual(0)
+    await independent.reload()
+    await expect(picks).toHaveCount(5)
+    await picks.nth(index).click()
+    await submit.click()
     await expect(independent.getByRole('heading', { name: '冲线成功' })).toBeVisible()
+    await expect(independent.getByText(/绝地翻盘/)).toBeVisible()
+    checks.push('final lap restores the same five choices and settles only on explicit submission')
     const settled = await independent.request.get(origin + '/api/v3/me/profile')
     expect(pointsProfileSchema.parse(await settled.json()).balance).toBe(3)
   } finally {

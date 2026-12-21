@@ -11,6 +11,7 @@ const props = defineProps<{
   state?: string | undefined
   stateTone?: string | undefined
   action: string
+  description?: string | undefined
   limit: string
 }>()
 defineEmits<{ select: [level: Difficulty]; start: [level: Difficulty] }>()
@@ -30,7 +31,7 @@ const id = useId()
         @change="$emit('select', props.level)"
       />{{ modeLabels[level].name }}</label
     >
-    <p>{{ modeLabels[level].description }}</p>
+    <p>{{ description ?? modeLabels[level].description }}</p>
     <dl>
       <div>
         <dt>本局限制</dt>

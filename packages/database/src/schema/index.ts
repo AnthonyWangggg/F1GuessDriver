@@ -324,6 +324,7 @@ export const gameSessions = pgTable(
     status: text('status', { enum: ['active', 'playing', 'won', 'lost', 'revealed'] })
       .notNull()
       .default('active'),
+    quickAssist: jsonb('quick_assist'),
     maxAttempts: integer('max_attempts').notNull(),
     attemptsUsed: integer('attempts_used').notNull().default(0),
     createdAt: createdAt(),
@@ -355,7 +356,7 @@ export const gameSessions = pgTable(
     check('game_difficulty_check', sql`${t.difficulty} IN ('beginner','normal','historical')`),
     check(
       'game_attempts_check',
-      sql`${t.attemptsUsed} BETWEEN 0 AND ${t.maxAttempts} AND ((${t.modeContract}='legacy' AND ${t.principalId} IS NULL AND ((${t.difficulty} IN ('beginner','normal') AND ${t.maxAttempts}=8) OR (${t.difficulty}='historical' AND ${t.maxAttempts}=10))) OR (${t.modeContract}='quick-v2' AND ${t.principalId} IS NOT NULL AND ${t.rulesVersion}='v3' AND ${t.maxAttempts}=8)) AND ${t.revision}>0`,
+      sql`(${t.attemptsUsed} BETWEEN 0 AND ${t.maxAttempts} AND ((${t.modeContract}='legacy' AND ${t.quickAssist} IS NULL AND ${t.principalId} IS NULL AND ((${t.difficulty} IN ('beginner','normal') AND ${t.maxAttempts}=8) OR (${t.difficulty}='historical' AND ${t.maxAttempts}=10))) OR (${t.modeContract}='quick-v2' AND ${t.principalId} IS NOT NULL AND ${t.rulesVersion}='v3' AND ((${t.quickAssist} IS NULL AND ${t.maxAttempts}=8) OR (${t.quickAssist} IS NOT NULL AND ${t.maxAttempts}=CASE ${t.difficulty} WHEN 'beginner' THEN 8 WHEN 'normal' THEN 10 ELSE 12 END)))) AND ${t.revision}>0)`,
     ),
     check(
       'game_state_check',
@@ -454,7 +455,7 @@ export const gameGuesses = pgTable(
       foreignColumns: [driverStats.driverId, driverStats.datasetVersion],
       name: 'guess_driver_snapshot_fk',
     }),
-    check('guess_attempt_check', sql`${t.attemptNumber}>0 AND ${t.attemptNumber}<=10`),
+    check('guess_attempt_check', sql`${t.attemptNumber}>0 AND ${t.attemptNumber}<=12`),
   ],
 )
 

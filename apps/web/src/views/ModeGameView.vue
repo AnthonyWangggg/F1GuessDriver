@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import QuickTools from '../components/game/QuickTools.vue'
+import type { Assist, QuickGame } from '@f1/shared'
 import AwardPanel from '../components/AwardPanel.vue'
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
   isPlaying,
@@ -18,6 +20,43 @@ import AnswerProfileCard from '../components/game/AnswerProfile.vue'
 import { modesApi, modeSession } from '../services/modes'
 import { api, ApiError } from '../services/api'
 import { driverName, modeLabels } from '../services/display'
+const assist = ref<Assist>()
+function syncAssist(result: QuickGame | DailyV2Entry) {
+  assist.value = 'assist' in result ? result.assist : undefined
+}
+async function useAssist(kind: 'hint' | 'final') {
+  const current = game.value,
+    request = generation
+  if (
+    !current ||
+    !assist.value ||
+    daily.value ||
+    busy.value ||
+    !playable.value ||
+    uncertain.value ||
+    revealUncertain.value
+  )
+    return
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await modesApi.assist(current.id, {
+      kind,
+      expectedHints: assist.value.hints.length,
+      attempt: current.attemptsUsed,
+      idempotencyKey: crypto.randomUUID(),
+    })
+    if (request === generation) {
+      game.value = result.game
+      syncAssist(result)
+    }
+  } catch (e) {
+    if (request === generation)
+      error.value = e instanceof Error ? e.message : '提示未确认，请同步对局'
+  } finally {
+    if (request === generation) busy.value = false
+  }
+}
 const route = useRoute(),
   daily = computed(() => route.path.startsWith('/daily-v2/')),
   game = ref<GameResponse>(),
@@ -73,6 +112,7 @@ async function load() {
       : await modesApi.quick(String(route.params.id))
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     if ('state' in result) entry.value = result
     if (result.game.answer) void loadProfile()
     constructors.value = Object.fromEntries(
@@ -104,6 +144,12 @@ async function loadProfile() {
     if (current === generation) profileLoading.value = false
   }
 }
+const submitButton = ref<HTMLButtonElement>()
+async function selectCandidate(driver: PublicDriver) {
+  selected.value = driver
+  await nextTick()
+  submitButton.value?.focus()
+}
 async function guess() {
   if (!game.value || !selected.value || busy.value || revealUncertain.value || !playable.value)
     return
@@ -121,6 +167,7 @@ async function guess() {
         : await modesApi.quickGuess(id, body)
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     if ('state' in result) entry.value = result
     if (result.game.answer) void loadProfile()
     selected.value = null
@@ -149,6 +196,7 @@ async function reveal() {
     const result = await modesApi.quickReveal(current.id, { idempotencyKey: revealRequest.key })
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     revealOpen.value = false
     revealUncertain.value = false
     revealRequest = undefined
@@ -245,7 +293,11 @@ onBeforeUnmount(() => generation++)
             :guessed-ids="game.guesses.map((g) => g.driver.id)"
             :disabled="busy || uncertain || revealUncertain"
             @confirm="guess"
-          /><button class="button primary" :disabled="!selected || busy || revealUncertain">
+          /><button
+            ref="submitButton"
+            class="button primary"
+            :disabled="!selected || busy || revealUncertain"
+          >
             {{ uncertain ? '重试同一次提交' : '提交猜测' }}
           </button>
           <button
@@ -260,6 +312,16 @@ onBeforeUnmount(() => generation++)
           <p v-if="uncertain">上次提交结果尚未确认。重试同一车手会使用原请求标识，请勿更换车手。</p>
         </form>
       </section>
+      <QuickTools
+        v-if="playable && !daily && assist"
+        :key="game.id"
+        :game="game"
+        :assist="assist"
+        :constructors="constructors"
+        :disabled="busy || uncertain || revealUncertain"
+        @select="selectCandidate"
+        @assist="useAssist"
+      />
       <section v-if="game.answer" class="ui-panel game-result-panel">
         <h2>
           {{
@@ -267,6 +329,21 @@ onBeforeUnmount(() => generation++)
           }}
         </h2>
         <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
+        <p v-if="!daily && assist">
+          <strong v-if="game.status === 'won'"
+            >{{
+              game.attemptsRemaining === 0
+                ? '绝地翻盘'
+                : assist.hints.length
+                  ? '成功冲线'
+                  : '完美推理'
+            }}
+            ·
+          </strong>
+          已用 {{ game.attemptsUsed }} 次猜测 · {{ assist.hints.length }} 条提示{{
+            assist.finalists ? ' · 已使用最后一圈' : ''
+          }}
+        </p>
         <AwardPanel mode="notice" :key="game.id" />
         <p v-if="!profile">{{ driverName(game.answer) }}</p>
         <AnswerProfileCard
