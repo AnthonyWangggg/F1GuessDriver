@@ -93,6 +93,28 @@ try {
     if (r.method() === 'POST' && /queue|matchmaking/.test(r.url())) queuePosts.push(r.url())
   })
   await page.goto(origin, { waitUntil: 'networkidle' })
+  const announcement = page.getByRole('dialog', { name: '更新公告' })
+  await expect(announcement).toContainText('车手图鉴')
+  await expect(announcement).toContainText('新秀')
+  for (const [width, theme] of [
+    [375, 'light'],
+    [1280, 'dark'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 812 })
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t
+    }, theme)
+    expect(await announcement.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await page.screenshot({
+      animations: 'disabled',
+      path: 'local-private/verification/notice-' + theme + '.png',
+    })
+  }
+  await announcement.getByRole('link', { name: '前往奖杯室' }).click()
+  await expect(page.getByRole('heading', { name: '奖杯室', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(origin)
+  await expect(announcement).toHaveCount(0)
   const session = async (p = page) => {
     const response = await p.request.get(origin + '/api/v3/modes/session')
     expect(response.status()).toBe(200)
@@ -101,6 +123,15 @@ try {
   const guest = await session()
   await page.reload()
   expect(await session()).toEqual(guest)
+  await expect(announcement).toHaveCount(0)
+  await page.evaluate(() => localStorage.setItem('driver-guess:release-notes', 'older-release'))
+  await page.reload()
+  await expect(announcement).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(announcement).toHaveCount(0)
+  checks.push(
+    'release notes on new revision, trophy navigation, persistence and keyboard dismissal',
+  )
   checks.push('new anonymous mode session and persistent cookie after reload')
   for (const name of ['每日一题', '快速游戏', '随机匹配'])
     await expect(
@@ -383,8 +414,21 @@ try {
   await expect(awards.getByRole('button', { name: '卸下称号 · 杆位专家' })).toBeVisible()
   await awards.getByRole('button', { name: '图鉴' }).press('Enter')
   await expect(awards.getByRole('heading', { name: /车手图鉴 · 3/ })).toBeVisible()
-  for (const width of [375, 1280]) {
+  const grid = awards.locator('.collection-grid')
+  await expect(grid.locator('[lang=en]').first()).toBeVisible()
+  await expect(grid.locator('[lang=zh-CN]').first()).toBeVisible()
+  for (const [width, columns] of [
+    [375, 1],
+    [480, 2],
+    [700, 3],
+    [960, 4],
+    [1280, 6],
+    [1920, 6],
+  ] as const) {
     await page.setViewportSize({ width, height: 812 })
+    expect(
+      await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
+    ).toBe(columns)
     expect(await awards.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   }
   await page.setViewportSize({ width: 375, height: 812 })
@@ -623,6 +667,7 @@ try {
   try {
     const independent = await other.newPage()
     await independent.goto(origin + '/account')
+    await independent.getByRole('button', { name: '知道了', exact: true }).click()
     expect((await session(independent)).principalId).not.toBe(guest.principalId)
     expect((await independent.request.get(completedDaily)).status()).toBe(404)
     expect(

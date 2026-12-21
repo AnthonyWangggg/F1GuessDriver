@@ -128,6 +128,7 @@ try {
     b = await cb.newPage()
   for (const page of [a, b]) page.on('pageerror', (e) => errors.push(e.message))
   await a.goto(origin + '/play/match')
+  await a.getByRole('button', { name: '知道了', exact: true }).click()
   await a.getByRole('radio', { name: /普通/ }).check()
   await a
     .locator('.difficulty-card')
@@ -143,6 +144,7 @@ try {
     queued.queueId,
   )
   await b.goto(origin + '/play/match')
+  await b.getByRole('button', { name: '知道了', exact: true }).click()
   await b.getByRole('radio', { name: /普通/ }).check()
   await b
     .locator('.difficulty-card')
@@ -304,6 +306,7 @@ try {
   await expect(a).toHaveURL(/\/bo3\/[a-f0-9-]+$/)
   await expect(b).toHaveURL(/\/bo3\/[a-f0-9-]+$/)
   const offlineId = a.url().split('/').at(-1)!
+  await expect(a.getByRole('combobox')).toBeEnabled()
   await ca.setOffline(true)
   await time(170000)
   await expect(a.getByRole('alert')).toBeVisible()

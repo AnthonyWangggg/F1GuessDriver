@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onBeforeUnmount, useId } from 'vue'
-const props = defineProps<{ open: boolean; title: string }>()
+const props = defineProps<{
+  open: boolean
+  title: string
+  closeLabel?: string
+  announcement?: boolean
+}>()
 const emit = defineEmits<{ dismiss: [] }>(),
   dialog = ref<HTMLDialogElement>(),
   heading = ref<HTMLElement>(),
@@ -28,6 +33,7 @@ onBeforeUnmount(() => dialog.value?.close())
     ><dialog
       ref="dialog"
       class="race-dialog"
+      :class="{ announcement }"
       :aria-labelledby="id"
       @cancel.prevent="emit('dismiss')"
     >
@@ -36,7 +42,7 @@ onBeforeUnmount(() => dialog.value?.close())
         <button
           class="button secondary"
           type="button"
-          aria-label="关闭结果"
+          :aria-label="closeLabel ?? '关闭结果'"
           @click="emit('dismiss')"
         >
           关闭 ×

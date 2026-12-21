@@ -22,7 +22,12 @@ export const garage = z.object({
   total: z.number(),
   collected: z.number(),
   rows: z.array(
-    z.object({ name: z.string(), year: z.number().nullable(), collected: z.boolean() }),
+    z.object({
+      name: z.string(),
+      nameZh: z.string().nullable(),
+      year: z.number().nullable(),
+      collected: z.boolean(),
+    }),
   ),
 })
 export const saved = z.object({ ok: z.literal(true) })

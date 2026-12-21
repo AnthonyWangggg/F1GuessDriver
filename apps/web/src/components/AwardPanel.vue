@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, inject } from 'vue'
 import { awardBook, garage, saved } from '@f1/shared'
 import { request } from '../services/api'
 import { identitySession } from '../services/identity'
 import AwardToast from './AwardToast.vue'
+const noticeOpen = inject('releaseNoticeOpen', ref(false))
 const props = defineProps<{
   mode: 'notice' | 'summary' | 'full'
   balance?: number
@@ -95,7 +96,7 @@ async function save(next: string[], title: string | null) {
 </script>
 <template>
   <AwardToast
-    v-if="book && !person && (fresh.length || book.newDrivers.length)"
+    v-if="!noticeOpen && book && !person && (fresh.length || book.newDrivers.length)"
     :awards="fresh"
     :drivers="book.newDrivers"
   />
@@ -163,10 +164,13 @@ async function save(next: string[], title: string | null) {
     <template v-if="tab === '图鉴'">
       <template v-if="collection"
         ><h2>车手图鉴 · {{ collection.collected }} / {{ collection.total }}</h2>
-        <div class="grid">
+        <div class="grid collection-grid">
           <article v-for="(d, i) in collection.rows" :key="i" :class="{ locked: !d.collected }">
             <small>{{ d.collected ? '✓ 已收录' : '尚未收录' }} · 首秀 {{ d.year ?? '?' }}</small>
-            <h3>{{ d.name }}</h3>
+            <h3 lang="en" :style="{ '--letters': d.name.length }">{{ d.name }}</h3>
+            <p lang="zh-CN" :style="{ '--letters': d.nameZh?.length ?? 5 }">
+              {{ d.nameZh ?? '暂无中文名' }}
+            </p>
           </article>
         </div>
         <nav>
@@ -322,6 +326,55 @@ async function save(next: string[], title: string | null) {
   border: var(--stroke-control);
   border-radius: var(--radius-card);
   box-shadow: 3px 4px var(--shadow-color);
+}
+.awards {
+  container-type: inline-size;
+}
+.collection-grid {
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  gap: 14px;
+}
+.collection-grid article {
+  container-type: inline-size;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 6px;
+}
+.collection-grid h3 {
+  font-size: clamp(10px, calc(168cqi / var(--letters)), 15px);
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.collection-grid p {
+  color: var(--muted-ink);
+  font-size: clamp(9px, calc(100cqi / var(--letters)), 14px);
+  letter-spacing: min(0px, calc(100cqi / var(--letters) - 1em));
+  font-weight: 600;
+}
+.collection-grid small {
+  margin-bottom: 6px;
+}
+@container (min-width: 380px) {
+  .collection-grid {
+    --columns: 2;
+  }
+}
+@container (min-width: 590px) {
+  .collection-grid {
+    --columns: 3;
+  }
+}
+@container (min-width: 780px) {
+  .collection-grid {
+    --columns: 4;
+  }
+}
+@container (min-width: 1160px) {
+  .collection-grid {
+    --columns: 6;
+  }
 }
 .awards article.locked {
   background: var(--surface-muted);
