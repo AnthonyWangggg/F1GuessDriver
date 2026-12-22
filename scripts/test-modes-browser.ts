@@ -550,7 +550,8 @@ try {
   })
   await page.reload()
   await expect(heatmap.locator('button.activity-cell')).toHaveCount(numberOfDays)
-  await page.getByLabel('积分年份').selectOption('2024')
+  await page.getByRole('combobox', { name: '积分年份' }).click()
+  await page.getByRole('option', { name: '2024', exact: true }).click()
   await expect(heatmap.locator('button.activity-cell')).toHaveCount(366)
   await expect(heatmap.locator('.activity-total')).toContainText('+28')
   const tones = ['negative', 'zero', 'light', 'light', 'medium', 'medium', 'strong']
@@ -580,7 +581,8 @@ try {
   checks.push(
     'STG04 synthetic historic-year UI fixture verifies leap day, 7 boundary computed colors and year switching; live database checks stay separate',
   )
-  await page.getByLabel('记录类型').selectOption('daily-v2')
+  await page.getByRole('combobox', { name: '记录类型' }).click()
+  await page.getByRole('option', { name: '每日挑战（三难度）', exact: true }).click()
   await expect(
     page.getByRole('table', { name: '仅当前身份可见的游戏记录' }).locator('tbody tr'),
   ).toHaveCount(3)
@@ -652,7 +654,8 @@ try {
   checks.push(
     'STG04 podium computed gold/silver/bronze row colors and equal P3 ranks using explicit UI fixture',
   )
-  await page.getByLabel('榜单').selectOption('daily')
+  await page.getByRole('combobox', { name: '榜单' }).click()
+  await page.getByRole('option', { name: '每日积分变化', exact: true }).click()
   await expect(page.getByRole('table', { name: /积分变化排名/ })).toContainText('3')
   const username = 'local_' + randomUUID().slice(0, 8)
   const email = username + '@example.invalid'

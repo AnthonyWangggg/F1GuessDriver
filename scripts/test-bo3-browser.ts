@@ -271,7 +271,8 @@ try {
     'terminal result survives the former expiry and reload, with zero repeated reads/navigation, one profile and unchanged ledger',
   )
   await a.goto(origin + '/profile')
-  await a.getByLabel('记录类型').selectOption('match-v2-bo3')
+  await a.getByRole('combobox', { name: '记录类型' }).click()
+  await a.getByRole('option', { name: '随机匹配 BO3', exact: true }).click()
   await expect(a.locator('a[href="/bo3/' + id + '"]')).toBeVisible()
   checks.push('private profile BO3 history links and points after real terminal settlement')
   await b.goto(origin + '/bo3/' + id)

@@ -158,6 +158,9 @@ body .race-switch :is(.router-link-exact-active, [aria-pressed='true'])::before 
   line-height: 1.15;
 }
 .archive-hero .history-art {
+  border-radius: 0;
+  overflow: visible;
+  min-width: 0;
   border: 0;
   box-shadow: none;
   background: none;
@@ -173,6 +176,7 @@ body .race-switch :is(.router-link-exact-active, [aria-pressed='true'])::before 
   opacity: 0.84;
 }
 .archive-hero .art-bottom {
+  padding-inline-end: 5px;
   border-color: var(--line);
 }
 .archive-hero .art-years {
@@ -1086,4 +1090,17 @@ body .difficulty-card .status-badge[data-tone] {
 
 body .button:has(> .race-icon) {
   gap: 7px;
+}
+
+.button.show-result {
+  margin-block-end: 20px;
+}
+.select-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  font-weight: 700;
 }

@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import RaceSelect from '../common/RaceSelect.vue'
 import RaceIcon from '../common/RaceIcon.vue'
 import { computed, ref, watch } from 'vue'
 import NationalityDisplay from './NationalityDisplay.vue'
-import { hintSteps, type GameResponse, type Assist, type PublicDriver } from '@f1/shared'
+import {
+  CONSTRUCTOR_LOCALIZATIONS,
+  hintSteps,
+  type GameResponse,
+  type Assist,
+  type PublicDriver,
+} from '@f1/shared'
 import { modesApi } from '../../services/modes'
 import { driverName, englishName, constructorName } from '../../services/display'
 import { nationalityDisplay } from '../../config/nationalities'
@@ -121,6 +128,22 @@ const teams = computed(() =>
     teamName(a).localeCompare(teamName(b), 'zh'),
   ),
 )
+const countryOptions = computed(() => [
+  { value: '', label: '全部国籍' },
+  ...countries.value.map((value) => ({
+    value,
+    label: nationalityDisplay(value).label,
+    aliases: [value],
+  })),
+])
+const teamOptions = computed(() => [
+  { value: '', label: '全部车队' },
+  ...teams.value.map((value) => ({
+    value,
+    label: teamName(value),
+    aliases: CONSTRUCTOR_LOCALIZATIONS[value]?.aliases ?? [],
+  })),
+])
 const matches = computed(() => {
   const f = filters.value,
     used = new Set(props.game.guesses.map((g) => g.driver.id))
@@ -228,21 +251,24 @@ function choose(driver: PublicDriver) {
       <p v-else-if="failed" role="alert">读取失败。<button @click="loadRows">重试</button></p>
       <fieldset v-else-if="filtering" :disabled="disabled">
         <legend>按公开资料筛选 · 已排除猜过的车手</legend>
+        <small>生涯车队包含车手曾代表其正式起步的所有车队。</small>
         <div class="fields">
-          <label
-            >国籍<select v-model="filters.country">
-              <option value="">全部国籍</option>
-              <option v-for="c in countries" :key="c" :value="c">
-                {{ nationalityDisplay(c).label }}
-              </option>
-            </select></label
-          >
-          <label
-            >生涯车队<select v-model="filters.team">
-              <option value="">全部车队</option>
-              <option v-for="t in teams" :key="t" :value="t">{{ teamName(t) }}</option>
-            </select></label
-          >
+          <div class="filter-label">
+            国籍<RaceSelect
+              label="国籍"
+              v-model="filters.country"
+              search="搜索国家码或中文名"
+              :options="countryOptions"
+            />
+          </div>
+          <div class="filter-label">
+            生涯车队<RaceSelect
+              label="生涯车队"
+              v-model="filters.team"
+              search="搜索中英文车队名"
+              :options="teamOptions"
+            />
+          </div>
           <label
             >首次起步年份下限<input
               v-model="filters.from"
@@ -435,12 +461,12 @@ fieldset {
   align-items: end;
   margin-block: 16px;
 }
+.filter-label,
 label {
   font-size: 14px;
   font-weight: 700;
 }
 input,
-select,
 .results button {
   display: block;
   width: 100%;

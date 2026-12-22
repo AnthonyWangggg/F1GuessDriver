@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
         {{ resultLabel }}
         <button
           v-if="seconds(round.resultUntil) > 0"
-          class="button secondary"
+          class="button secondary show-result"
           aria-haspopup="dialog"
           @click="dismissedRound = ''"
         >

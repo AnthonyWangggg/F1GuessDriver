@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceSelect from '../components/common/RaceSelect.vue'
 import RaceIcon from '../components/common/RaceIcon.vue'
 import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
@@ -159,13 +160,17 @@ onBeforeUnmount(() => {
       <section v-if="own" class="race-card points-panel" id="history" aria-label="我的游戏历史">
         <header class="points-heading">
           <h2>游戏历史</h2>
-          <label
-            >记录类型
-            <select v-model="mode" @change="loadHistory(true)">
-              <option value="">全部</option>
-              <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
-            </select></label
-          >
+          <div class="select-label">
+            记录类型<RaceSelect
+              label="记录类型"
+              v-model="mode"
+              @change="loadHistory(true)"
+              :options="[
+                { value: '', label: '全部' },
+                ...Object.entries(modes).map(([value, label]) => ({ value, label })),
+              ]"
+            />
+          </div>
         </header>
         <p v-if="historyLoading" role="status">正在读取历史…</p>
         <p v-if="historyError" role="alert">{{ historyError }}</p>

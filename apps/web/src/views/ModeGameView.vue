@@ -333,7 +333,11 @@ onBeforeUnmount(() => generation++)
         @assist="useAssist"
       />
       <template v-if="game.answer">
-        <button class="button secondary" aria-haspopup="dialog" @click="dismissedGame = ''">
+        <button
+          class="button secondary show-result"
+          aria-haspopup="dialog"
+          @click="dismissedGame = ''"
+        >
           查看本局结果
         </button>
         <RaceDialog

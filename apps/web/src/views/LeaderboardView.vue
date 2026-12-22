@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceSelect from '../components/common/RaceSelect.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PointsLeaderboard } from '@f1/shared'
@@ -55,13 +56,20 @@ onBeforeUnmount(() => generation++)
     </header>
     <section class="race-card points-panel" aria-label="积分榜">
       <div class="points-controls">
-        <label
-          >榜单
-          <select v-model="kind" @change="changeKind">
-            <option value="total">总积分</option>
-            <option value="daily">每日积分变化</option>
-          </select></label
-        ><label v-if="kind === 'daily'"
+        <div class="select-label">
+          榜单<RaceSelect
+            label="榜单"
+            v-model="kind"
+            @change="changeKind"
+            :options="
+              [
+                { value: 'total', label: '总积分' },
+                { value: 'daily', label: '每日积分变化' },
+              ] as const
+            "
+          />
+        </div>
+        <label v-if="kind === 'daily'"
           >北京时间日期 <input v-model="date" type="date" required @change="load(true)" /></label
         ><button :disabled="loading" @click="load()">刷新</button>
       </div>

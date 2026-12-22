@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceSelect from './common/RaceSelect.vue'
 import { computed, ref, watch, onBeforeUnmount, useId } from 'vue'
 import type { PointsActivity } from '@f1/shared'
 import { getPointsActivity } from '../services/points'
@@ -100,12 +101,13 @@ onBeforeUnmount(() => generation++)
       <div>
         <h2>积分日历</h2>
       </div>
-      <label
-        >年份
-        <select v-model="year" aria-label="积分年份">
-          <option v-for="option in years" :key="option" :value="option">{{ option }}</option>
-        </select></label
-      >
+      <div class="select-label">
+        年份<RaceSelect
+          label="积分年份"
+          v-model="year"
+          :options="years.map((value) => ({ value, label: String(value) }))"
+        />
+      </div>
     </header>
     <p v-if="loading" role="status">正在读取年度积分…</p>
     <div v-else-if="error" role="alert">{{ error }} <button @click="load">重试</button></div>
@@ -205,7 +207,7 @@ onBeforeUnmount(() => generation++)
   font-size: 13px;
   color: var(--muted-ink);
 }
-.activity-heading label {
+.activity-heading .select-label {
   display: flex;
   align-items: center;
   gap: 8px;
