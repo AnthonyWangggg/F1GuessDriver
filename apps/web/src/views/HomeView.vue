@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { GameOptions } from '@f1/shared'
@@ -22,19 +23,19 @@ onMounted(() => {
 <template>
   <AppHeader />
   <main id="main-content" class="shell home-main">
-    <section class="hero" aria-labelledby="page-title">
+    <section class="hero archive-hero" aria-labelledby="page-title">
       <div class="hero-copy">
         <p class="eyebrow"><span class="red-dot"></span> THE HISTORY. THE NUMBERS. THE DRIVER.</p>
         <h1 id="page-title">每一位车手，<br /><span>都有一段传奇。</span></h1>
         <p class="intro">
           你认得名字，也记得那些胜利。<br />现在，用八项生涯线索，找出隐藏的 F1 车手。
         </p>
-        <a class="text-link" href="#grid">选择你的挑战 ↓</a>
+        <a class="button primary" href="#grid">选择你的挑战 <RaceIcon name="down" /></a>
       </div>
       <div class="history-art" aria-label="从 1950 年开始的世界锦标赛历史">
         <span class="art-label">THE WORLD CHAMPIONSHIP ARCHIVE</span>
         <div class="art-years">
-          1950<span>→</span
+          1950<span><RaceIcon name="right" /></span
           ><span class="outline-year">{{ options?.statsAsOf.slice(0, 4) ?? 'TODAY' }}</span>
         </div>
         <svg class="track-art" viewBox="0 0 400 140" fill="none" aria-hidden="true">
@@ -61,7 +62,7 @@ onMounted(() => {
         </div>
       </div>
     </section>
-    <section id="grid" class="start-grid" aria-labelledby="modes-title">
+    <section id="grid" class="start-grid launch-grid" aria-labelledby="modes-title">
       <div class="section-heading">
         <div>
           <p class="eyebrow">THREE WAYS TO RACE</p>
@@ -81,7 +82,7 @@ onMounted(() => {
             {
               id: 'quick',
               name: '快速游戏',
-              description: '自由选择难度，八次猜测找出车手。随时继续，不计积分。',
+              description: '自由选择难度，用 8～12 次猜测找出车手。随时继续，不计积分。',
               available: modes.capabilities?.quick,
             },
             {
@@ -95,6 +96,9 @@ onMounted(() => {
           class="mode-entry"
           :data-mode="item.id"
           :to="'/play/' + item.id"
+          ><b aria-hidden="true" class="mode-index">{{
+            item.id === 'daily' ? '01' : item.id === 'quick' ? '02' : '03'
+          }}</b
           ><ModeGlyph class="mode-icon" :mode="item.id" /><span
             class="status-badge"
             :data-tone="item.available ? 'success' : 'warning'"
@@ -106,9 +110,8 @@ onMounted(() => {
           <p>{{ item.description }}</p>
           <span class="entry-action"
             >{{ item.available ? '选择难度' : '查看开放状态'
-            }}<span aria-hidden="true">↗</span></span
-          ></RouterLink
-        >
+            }}<span aria-hidden="true"><RaceIcon name="diagonal" /></span></span
+        ></RouterLink>
       </div>
     </section>
     <section id="rules" class="rules-section" aria-labelledby="rules-title">
@@ -139,7 +142,8 @@ onMounted(() => {
       <div class="legend">
         <span><i class="swatch correct"></i> 匹配</span
         ><span><i class="swatch partial"></i> 部分匹配</span
-        ><span><i class="swatch wrong"></i> 不匹配</span><span>? 数据未知</span>
+        ><span><i class="swatch wrong"></i> 不匹配</span
+        ><span><RaceIcon name="unknown" /> 数据未知</span>
       </div>
     </section>
   </main>

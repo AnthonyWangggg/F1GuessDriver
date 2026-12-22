@@ -59,9 +59,9 @@ const metrics = computed(() =>
     <template v-else-if="profile">
       <div class="profile-identity">
         <div>
-          <h3>{{ driverName(profile.driver) }}</h3>
+          <h3>{{ englishName(profile.driver) }}</h3>
           <p v-if="driverName(profile.driver) !== englishName(profile.driver)">
-            {{ englishName(profile.driver) }}
+            {{ driverName(profile.driver) }}
           </p>
         </div>
         <NationalityDisplay :code="profile.statistics.nationalityCode" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceSelect from '../components/common/RaceSelect.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PointsLeaderboard } from '@f1/shared'
@@ -44,7 +45,7 @@ onBeforeUnmount(() => generation++)
 </script>
 <template>
   <AppHeader />
-  <main id="main-content" class="shell points-page">
+  <main id="main-content" class="shell points-page standings">
     <header class="page-heading">
       <div>
         <p class="eyebrow">THE CHAMPIONSHIP TABLE</p>
@@ -55,13 +56,20 @@ onBeforeUnmount(() => generation++)
     </header>
     <section class="race-card points-panel" aria-label="积分榜">
       <div class="points-controls">
-        <label
-          >榜单
-          <select v-model="kind" @change="changeKind">
-            <option value="total">总积分</option>
-            <option value="daily">每日积分变化</option>
-          </select></label
-        ><label v-if="kind === 'daily'"
+        <div class="select-label">
+          榜单<RaceSelect
+            label="榜单"
+            v-model="kind"
+            @change="changeKind"
+            :options="
+              [
+                { value: 'total', label: '总积分' },
+                { value: 'daily', label: '每日积分变化' },
+              ] as const
+            "
+          />
+        </div>
+        <label v-if="kind === 'daily'"
           >北京时间日期 <input v-model="date" type="date" required @change="load(true)" /></label
         ><button :disabled="loading" @click="load()">刷新</button>
       </div>
@@ -79,6 +87,15 @@ onBeforeUnmount(() => generation++)
           }}
         </p>
         <p v-if="kind === 'daily'">历史日榜可能因跨日完成的挑战而更新。</p>
+        <ol v-if="page === 1 && data.rows.length" class="leaders" aria-label="榜首车手">
+          <li v-for="row in data.rows.slice(0, 3)" :key="row.principalId">
+            <RouterLink :to="'/profiles/' + row.principalId"
+              ><span class="eyebrow">P{{ row.rank }}</span
+              ><b>{{ row.displayName }}</b
+              ><strong>{{ row.score }} <small>分</small></strong></RouterLink
+            >
+          </li>
+        </ol>
         <div class="points-table">
           <table>
             <caption>

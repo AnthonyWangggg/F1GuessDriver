@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { difficultySchema, driverIdSchema, gameResponseSchema } from './game.js'
+import { publicDriverSchema, difficultySchema, driverIdSchema, gameResponseSchema } from './game.js'
 import { pointsHistorySchema } from './points.js'
 export const QUICK_CONTRACT = 'quick-v2'
 export const DAILY_V2_CONTRACT = 'daily-v2'
@@ -34,11 +34,52 @@ export const quickReplaceSchema = quickCreateSchema
   })
   .strict()
 export const modeGuessSchema = modeOperationSchema.extend({ driverId: driverIdSchema }).strict()
+
+export const quickLimits = { beginner: 8, normal: 10, historical: 12 } as const
+export const hintSteps = {
+  beginner: [2, 4, 6],
+  normal: [3, 5, 7],
+  historical: [3, 5, 7, 9],
+} as const
+export const assistSchema = z
+  .object({
+    hints: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['decade', 'country', 'team', 'initial', 'starts', 'year']),
+            value: z.string(),
+          })
+          .strict(),
+      )
+      .max(4),
+    finalists: z.array(publicDriverSchema).length(5).optional(),
+  })
+  .strict()
+export type Assist = z.infer<typeof assistSchema>
+export const assistRequestSchema = modeOperationSchema.extend({
+  kind: z.enum(['hint', 'final']),
+  expectedHints: z.number().int().min(0).max(4),
+  attempt: z.number().int().nonnegative(),
+})
+export const catalogSchema = z.array(
+  z
+    .object({
+      driver: publicDriverSchema,
+      country: z.string(),
+      year: z.number(),
+      teams: z.array(z.string()),
+      starts: z.number(),
+      wins: z.number(),
+    })
+    .strict(),
+)
 export const quickGameSchema = z
   .object({
     contract: z.literal(QUICK_CONTRACT),
     revision: z.number().int().positive(),
     game: gameResponseSchema,
+    assist: assistSchema.optional(),
   })
   .strict()
 export const quickActiveSchema = z
@@ -63,7 +104,14 @@ export const quickOptionsSchema = z
   .object({
     contract: z.literal(QUICK_CONTRACT),
     modes: z
-      .array(z.object({ difficulty: difficultySchema, maxAttempts: z.literal(8) }).strict())
+      .array(
+        z
+          .object({
+            difficulty: difficultySchema,
+            maxAttempts: z.union([z.literal(8), z.literal(10), z.literal(12)]),
+          })
+          .strict(),
+      )
       .length(3),
   })
   .strict()

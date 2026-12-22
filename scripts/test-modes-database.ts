@@ -57,7 +57,7 @@ try {
       validationStatus: 'valid',
     })
     .onConflictDoNothing()
-  for (const name of ['alpha', 'beta']) {
+  for (const name of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta']) {
     const driverId = 'jolpica:driver:identity_' + name
     await admin.db
       .insert(drivers)

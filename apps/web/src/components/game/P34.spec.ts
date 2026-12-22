@@ -25,7 +25,8 @@ it.each(['correct', 'partial', 'wrong'] as const)(
       },
     })
     expect(wrapper.find('small').exists()).toBe(false)
-    expect(wrapper.get('.attribute-cell').text()).toBe(feedback === 'correct' ? '0' : '0 ↑')
+    expect(wrapper.get('.attribute-cell').text()).toBe('0')
+    expect(wrapper.get('svg').attributes('data-icon')).toBe(feedback === 'correct' ? 'check' : 'up')
     expect(wrapper.get('[role=group]').attributes('aria-label')).toContain(
       feedback === 'correct' ? '匹配' : feedback === 'partial' ? '部分匹配' : '不匹配',
     )

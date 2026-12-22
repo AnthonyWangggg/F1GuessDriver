@@ -116,7 +116,11 @@ it('renders annual cells, touch details, year switching and private history', as
   await wrapper.get('button.activity-cell').trigger('pointerleave', { pointerType: 'mouse' })
   expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
   expect(wrapper.findAll('[data-tone="future"]').length).toBeGreaterThan(300)
-  await wrapper.get('select[aria-label="积分年份"]').setValue(2024)
+  await wrapper.get('[aria-label="积分年份"]').trigger('click')
+  await wrapper
+    .findAll('[role=option]')
+    .find((o) => o.text() === '2024')!
+    .trigger('click')
   await flushPromises()
   expect(wrapper.findAll('button.activity-cell')).toHaveLength(366)
   expect(getPointsActivity).toHaveBeenLastCalledWith(id, 2024)
@@ -129,7 +133,7 @@ it('reports annual fetch failures instead of displaying fabricated zeros', async
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toContain('读取失败')
   expect(wrapper.findAll('button.activity-cell')).toHaveLength(0)
-  await wrapper.get('button').trigger('click')
+  await wrapper.get('[role=alert] button').trigger('click')
   await flushPromises()
   expect(wrapper.findAll('button.activity-cell')).toHaveLength(365)
 })
@@ -198,7 +202,8 @@ it('renders competition ranks without renumbering and lets the server choose the
     '1',
     '3',
   ])
-  await wrapper.get('select').setValue('daily')
+  await wrapper.get('[aria-label="榜单"]').trigger('click')
+  await wrapper.findAll('[role=option]')[1]!.trigger('click')
   await flushPromises()
   expect(getLeaderboard).toHaveBeenLastCalledWith('daily', 1, '')
   expect(wrapper.get<HTMLInputElement>('input[type="date"]').element.value).toBe('2026-01-01')

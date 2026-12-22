@@ -44,7 +44,7 @@ const oldTables = [
 ] as const
 const steps = [
   'Create an absent database and three project-only roles with application login fenced',
-  'Apply and compare the 16 migration journal hashes',
+  'Apply and compare the 17 migration journal hashes',
   'Require empty old/shared session tables, then drop the exact old tables with RESTRICT',
   'Copy only the certified history tables in one transaction and verify the original snapshot',
   'Revoke migrator membership and CONNECT; disable LOGIN before the FK owner template',
@@ -54,7 +54,7 @@ const args = process.argv.slice(2)
 if (!args.length || (args.length === 1 && args[0] === '--dry-run')) {
   console.log(
     JSON.stringify(
-      { mode: 'DRY_RUN', migrations: '0000–0015', historyTables, oldTables, steps },
+      { mode: 'DRY_RUN', migrations: '0000–0016', historyTables, oldTables, steps },
       null,
       2,
     ),
@@ -143,7 +143,7 @@ async function applyLocal(linux: boolean) {
       await db.close()
     }
     const journal = await admin.query('SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id')
-    assert.equal(journal.rowCount, 16)
+    assert.equal(journal.rowCount, 17)
     assert.deepEqual(
       journal.rows.map((row) => row.hash),
       readMigrationFiles({ migrationsFolder }).map((row) => row.hash),
@@ -355,7 +355,7 @@ async function applyLocal(linux: boolean) {
         {
           status: 'PASS',
           target: name,
-          migrations: 16,
+          migrations: 17,
           oldTablesDropped: oldTables.length,
           counts,
           tableHashes,

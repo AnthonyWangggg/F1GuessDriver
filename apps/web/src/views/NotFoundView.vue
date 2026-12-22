@@ -5,9 +5,9 @@ import AppHeader from '../components/layout/AppHeader.vue'
 
 <template>
   <AppHeader />
-  <main id="main-content" class="mx-auto max-w-6xl px-6 py-16">
+  <main id="main-content" class="shell queue-panel">
     <p class="eyebrow">404</p>
     <h1>页面未找到</h1>
-    <RouterLink class="mt-6 inline-block underline" to="/">返回首页</RouterLink>
+    <RouterLink class="button primary" to="/">返回首页</RouterLink>
   </main>
 </template>

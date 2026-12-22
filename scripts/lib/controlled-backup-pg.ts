@@ -154,7 +154,7 @@ export function pgBackupAdapter(password: string, tool: PgTool): BackupAdapter {
           .parse(
             (
               await client.query(
-                'SELECT hash,created_at::text AS "createdAt" FROM drizzle.__drizzle_migrations ORDER BY id LIMIT 16',
+                'SELECT hash,created_at::text AS "createdAt" FROM drizzle.__drizzle_migrations ORDER BY id LIMIT 18',
               )
             ).rows,
           )

@@ -32,7 +32,7 @@ it('uses explicit v2 pole columns and feedback instead of interpreting the eight
       revealAttempt: 0,
     },
   })
-  expect(wrapper.findAll('td')).toHaveLength(8)
+  expect(wrapper.findAll('.attribute-cell')).toHaveLength(8)
   expect(wrapper.findAll('thead th').at(-1)?.text()).toBe('杆位次数')
   expect(wrapper.text()).not.toContain('2000s')
   expect(wrapper.findAll('td').at(-1)?.text()).toContain('0')
@@ -61,13 +61,17 @@ it('renders eight authoritative attributes, directions, partial, null and detach
       revealAttempt: 1,
     },
   })
-  expect(wrapper.findAll('thead th')).toHaveLength(9)
-  expect(wrapper.findAll('td')).toHaveLength(8)
+  expect(wrapper.findAll('thead th')).toHaveLength(10)
+  expect(wrapper.get('td.attempt-column').text()).toBe('01')
+  expect(wrapper.findAll('.attribute-cell')).toHaveLength(8)
   expect(wrapper.get('[data-feedback=partial]').attributes('aria-label')).toContain('部分匹配')
   expect(wrapper.get('[data-feedback=unavailable]').text()).toContain('?')
-  expect(wrapper.get('[aria-label="答案数值更大"]').text()).toBe('↑')
+  expect(wrapper.get('[aria-label="答案数值更大"]').get('svg').attributes('data-icon')).toBe('up')
   expect(wrapper.findAll('[aria-label="答案数值更小"]')).toHaveLength(3)
-  expect(wrapper.get('button').text()).toContain('2 支车队')
+  expect(wrapper.get('button').attributes('aria-label')).toBe('2 支车队')
+  expect(wrapper.get('button').text()).toContain('McLaren')
+  expect(wrapper.get('button').text()).toContain('Mercedes')
+  expect(wrapper.get('button').text()).toContain('+1')
   await wrapper.get('button').trigger('click')
   expect(document.querySelector('[role=dialog]')?.textContent).toContain('迈凯伦')
   expect(wrapper.find('[role=dialog]').exists()).toBe(false)

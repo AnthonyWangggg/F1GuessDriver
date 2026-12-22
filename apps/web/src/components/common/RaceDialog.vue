@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from './RaceIcon.vue'
 import { ref, watch, nextTick, onBeforeUnmount, useId } from 'vue'
 const props = defineProps<{
   open: boolean
@@ -45,7 +46,7 @@ onBeforeUnmount(() => dialog.value?.close())
           :aria-label="closeLabel ?? '关闭结果'"
           @click="emit('dismiss')"
         >
-          关闭 ×
+          关闭 <RaceIcon name="close" />
         </button>
       </header>
       <div class="race-dialog-body"><slot /></div>

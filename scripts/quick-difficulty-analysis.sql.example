@@ -1,0 +1,24 @@
+-- Run against an authorized read-only reporting database. No player or answer IDs in output.
+BEGIN READ ONLY;
+WITH sessions AS (
+ SELECT g.difficulty, (to_jsonb(g)->>'quick_assist') IS NOT NULL AS assisted_rules,
+ EXISTS (SELECT 1 FROM race_results rr JOIN races r ON r.id=rr.race_id
+ WHERE rr.driver_id=g.answer_driver_id AND rr.started AND r.is_indy500 AND r.season BETWEEN 1950 AND 1960) AS indy_starter, g.status,
+ g.attempts_used, g.created_at, g.ended_at,
+ lead(g.created_at) OVER (PARTITION BY g.principal_id ORDER BY g.created_at,g.id) AS next_game,
+ (s.debut_year / 10)*10 AS debut_decade,
+ CASE WHEN s.race_starts<5 THEN 1 WHEN s.race_starts<20 THEN 5
+ WHEN s.race_starts<50 THEN 20 WHEN s.race_starts<100 THEN 50 ELSE 100 END AS starts_min
+ FROM game_sessions g JOIN driver_stats s ON s.driver_id=g.answer_driver_id AND s.dataset_version=g.dataset_version
+ WHERE g.mode_contract='quick-v2'
+)
+SELECT difficulty, assisted_rules, debut_decade, starts_min, attempts_used, indy_starter,
+ count(*) AS total,
+ count(*) FILTER(WHERE status='playing') AS unfinished,
+ round(100.0*count(*) FILTER(WHERE status='won')/nullif(count(ended_at),0),1) AS won_pct,
+ round(100.0*count(*) FILTER(WHERE status='revealed')/nullif(count(ended_at),0),1) AS revealed_pct,
+ count(*) FILTER(WHERE status='lost' AND next_game BETWEEN ended_at AND ended_at+interval '1 day') AS replay_after_loss_24h
+FROM sessions
+GROUP BY difficulty, assisted_rules, GROUPING SETS ((),(debut_decade),(starts_min),(attempts_used),(indy_starter))
+ORDER BY 1,2,3,4,5,6;
+ROLLBACK;

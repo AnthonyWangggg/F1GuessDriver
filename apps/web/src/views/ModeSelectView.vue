@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { quickLimits } from '@f1/shared'
 import type { Bo3State, Difficulty } from '@f1/shared'
 import AppHeader from '../components/layout/AppHeader.vue'
 import AppFooter from '../components/layout/AppFooter.vue'
@@ -11,6 +13,11 @@ import { modeLabels } from '../services/display'
 import ConfirmGameDialog from '../components/game/ConfirmGameDialog.vue'
 import { bo3Api } from '../services/bo3'
 import DifficultyCard from '../components/common/DifficultyCard.vue'
+const quickDescriptions = {
+  beginner: '近期车手 55% · 其他现代车手 30% · 传奇 15%',
+  normal: '至少起步 20 次，优先抽取现代车手及历史分站冠军。',
+  historical: '覆盖全部历史车手，按生涯起步次数分组抽取。',
+}
 const store = useModesStore(),
   route = useRoute(),
   router = useRouter(),
@@ -158,13 +165,26 @@ watch(
 </script>
 <template>
   <AppHeader />
-  <main id="main-content" class="shell points-page">
-    <RouterLink class="button secondary back-link" to="/">← 返回首页</RouterLink>
+  <main id="main-content" class="shell points-page grid-page">
+    <RouterLink class="button secondary back-link" to="/"
+      ><RaceIcon name="left" /> 返回首页</RouterLink
+    >
+    <nav class="race-switch" aria-label="切换玩法">
+      <RouterLink to="/play/daily">每日一题</RouterLink
+      ><RouterLink to="/play/quick">快速游戏</RouterLink
+      ><RouterLink to="/play/match">随机匹配</RouterLink>
+    </nav>
     <header class="page-heading">
       <div>
         <p class="eyebrow">CHOOSE YOUR GRID</p>
         <h1>{{ title }}</h1>
-        <p>选择难度。每局最多 8 次。</p>
+        <p>
+          {{
+            mode === 'quick'
+              ? '选择难度。可手动筛选车手，也可全程不用提示。'
+              : '选择难度。每局最多 8 次。'
+          }}
+        </p>
       </div>
       <span class="status-badge" :data-tone="enabled ? 'success' : 'warning'">{{
         enabled ? '已开放' : '暂未开放'
@@ -175,12 +195,15 @@ watch(
     </p>
     <p v-if="store.loading" role="status">正在读取模式…</p>
     <p v-if="store.error || error" role="alert">{{ error || store.error }}</p>
-    <button :disabled="busy || store.loading" @click="loadMode()">刷新模式</button>
+    <button class="text-link refresh-mode" :disabled="busy || store.loading" @click="loadMode()">
+      刷新模式
+    </button>
     <div class="difficulty-grid" role="radiogroup" aria-label="游戏难度">
       <DifficultyCard
         v-for="level in ['beginner', 'normal', 'historical'] as const"
         :key="level"
         :level="level"
+        :description="mode === 'quick' ? quickDescriptions[level] : undefined"
         :selected="difficulty === level"
         :disabled="busy || store.loading"
         :busy="busy"
@@ -190,7 +213,7 @@ watch(
             ? '每局 8 次 · 480 秒'
             : mode === 'daily'
               ? '8 次 · 每难度每日一次'
-              : '8 次 · 不计积分'
+              : quickLimits[level] + ' 次 · 不计积分'
         "
         :state="mode === 'daily' ? (states[dailyStates.get(level) ?? ''] ?? '未开放') : undefined"
         :state-tone="mode === 'daily' ? stateTones[dailyStates.get(level) ?? ''] : undefined"
@@ -225,7 +248,7 @@ watch(
             <span class="status-badge" data-tone="blue"
               >进行中 · {{ game.attemptsUsed }}/{{ game.maxAttempts }}</span
             >
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>
@@ -241,7 +264,7 @@ watch(
             <span class="status-badge" :data-tone="stateTones[game.status] ?? 'neutral'">{{
               game.status === 'revealed' ? '已揭晓' : (states[game.status] ?? '进行中')
             }}</span>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>
@@ -276,7 +299,7 @@ watch(
             <span class="status-badge" :data-tone="stateTones[entry.state]">{{
               states[entry.state]
             }}</span>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>

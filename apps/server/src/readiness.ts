@@ -29,7 +29,9 @@ export async function runtimeReadiness(
         await tx.execute(sql`SELECT 1`)
         connected = true
         // Capability checks work with the restricted app role; no journal-admin grants needed.
-        await tx.execute(sql`SELECT mode_contract,principal_id,revision FROM game_sessions LIMIT 0`)
+        await tx.execute(
+          sql`SELECT mode_contract,principal_id,revision,quick_assist FROM game_sessions LIMIT 0`,
+        )
         await tx.execute(
           sql`SELECT points_policy_version,points_eligibility,points_decided_at FROM bo3_series LIMIT 0`,
         )

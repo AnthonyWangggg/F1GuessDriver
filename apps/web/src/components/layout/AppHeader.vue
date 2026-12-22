@@ -64,35 +64,60 @@ onBeforeUnmount(() => {
       :class="{ 'points-navigation': pointsEnabled }"
       aria-label="主导航"
     >
-      <RouterLink class="brand" to="/" aria-label="Driver Guess 首页"
-        ><svg
-          class="brand-emblem"
-          viewBox="0 0 42 42"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
+      <div class="brand-group">
+        <RouterLink class="brand" to="/" aria-label="Driver Guess 首页"
+          ><svg
+            class="brand-emblem"
+            viewBox="0 0 42 42"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M18 9h6l3 19H15z"
+              fill="var(--racing-red)"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M13 7h16M11 33h20M18 27h6"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <path
+              d="M11 13v7m20-7v7M10 26v7m22-7v7"
+              stroke="currentColor"
+              stroke-width="5"
+              stroke-linecap="round"
+            /></svg
+          ><span class="brand-title">Driver Guess</span></RouterLink
         >
-          <path
-            d="M18 9h6l3 19H15z"
-            fill="var(--racing-red)"
+        <a
+          class="bilibili-link"
+          href="https://space.bilibili.com/8514528"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="千早爱爱元的 B 站主页（新标签页打开）"
+        >
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
             stroke="currentColor"
             stroke-width="2"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M13 7h16M11 33h20M18 27h6"
-            stroke="currentColor"
-            stroke-width="3"
             stroke-linecap="round"
-          />
-          <path
-            d="M11 13v7m20-7v7M10 26v7m22-7v7"
-            stroke="currentColor"
-            stroke-width="5"
-            stroke-linecap="round"
-          /></svg
-        ><span class="brand-title">Driver Guess</span></RouterLink
-      >
+          >
+            <path d="m7 3 3 3m7-3-3 3" />
+            <rect x="2" y="6" width="20" height="15" rx="4" />
+            <path d="M8 12v3m8-3v3" />
+          </svg>
+          千早爱爱元
+        </a>
+      </div>
       <div class="nav-links">
         <RouterLink to="/">发车区</RouterLink>
         <button
@@ -188,6 +213,40 @@ onBeforeUnmount(() => {
 @media (max-width: 767px) {
   .brand {
     font-size: 20px;
+  }
+}
+</style>
+
+<style scoped>
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.6vw, 20px);
+  flex-wrap: wrap;
+}
+.bilibili-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.bilibili-link svg {
+  color: #00aeec;
+}
+.bilibili-link:hover,
+.bilibili-link:focus-visible {
+  color: var(--red-ink);
+}
+@media (max-width: 1050px) {
+  .bilibili-link {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+    min-width: 36px;
   }
 }
 </style>

@@ -178,12 +178,12 @@ try {
       `GRANT CONNECT,CREATE ON DATABASE ${dbname} TO f1_t2_migrator; REVOKE CONNECT ON DATABASE ${dbname} FROM PUBLIC; ALTER ROLE f1_bo3_test_app NOLOGIN`,
     )
   })
-  const after = await reset(16)
-  for (const boundary of [0, 9, 13, 14, 15]) {
+  const after = await reset(17)
+  for (const boundary of [0, 9, 13, 14, 15, 16]) {
     const before = await reset(boundary),
       p = plan(boundary, before, after)
-    assert.deepEqual(await run(p), { status: 'PASS', applied: 16 - boundary, journalCount: 16 })
-    results.push(`PASS real transactional upgrade ${boundary}->16, restricted app no DDL`)
+    assert.deepEqual(await run(p), { status: 'PASS', applied: 17 - boundary, journalCount: 17 })
+    results.push(`PASS real transactional upgrade ${boundary}->17, restricted app no DDL`)
     await assert.rejects(run(p), /Journal|schema/)
     results.push(`PASS stale prefix replay refused ${boundary}`)
   }
@@ -309,7 +309,7 @@ try {
   } finally {
     for (const server of servers) await new Promise<void>((done) => server.close(() => done()))
   }
-  const cliPlan = plan(16, after, after),
+  const cliPlan = plan(17, after, after),
     { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const receipt = { ...cliPlan.backup } as Partial<UpgradePlan['backup']>
   delete receipt.receiptSha
@@ -365,7 +365,7 @@ try {
   )
   assert.equal(cli.status, 0, cli.stderr)
   assert.equal(JSON.parse(cli.stdout).applied, 0)
-  results.push('PASS real CLI verifies signed plan/fresh fence/receipt and exact 16->16 no-op')
+  results.push('PASS real CLI verifies signed plan/fresh fence/receipt and exact 17->17 no-op')
   await admin((c) => c.query('GRANT USAGE ON SCHEMA public TO f1_bo3_test_app'))
   const pool = new Pool({ connectionString: input })
   const c = await pool.connect()
@@ -381,7 +381,7 @@ try {
 } finally {
   if (prepared) {
     // Only this already marked synthetic database; rebuild fixtures, never restore production data.
-    await reset(16, false)
+    await reset(17, false)
     await admin(async (c) => {
       await c.query(`REVOKE CONNECT,CREATE ON DATABASE ${dbname} FROM f1_t2_migrator`)
       await c.query('DROP ROLE f1_t2_migrator')

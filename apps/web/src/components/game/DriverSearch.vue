@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../common/RaceIcon.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import type { PublicDriver } from '@f1/shared'
 import { api } from '../../services/api'
@@ -122,7 +123,7 @@ onBeforeUnmount(invalidate)
   <div class="driver-search" @focusout="blur">
     <label class="field-label" for="driver-search-input">搜索并选择车手</label>
     <div class="search-input-wrap">
-      <span class="search-icon" aria-hidden="true">⌕</span
+      <span class="search-icon" aria-hidden="true"><RaceIcon name="search" /></span
       ><input
         id="driver-search-input"
         :value="query"
@@ -151,9 +152,8 @@ onBeforeUnmount(invalidate)
         :disabled="disabled"
         @click="clear"
       >
-        ×
+        <RaceIcon name="close" />
       </button>
-      <!-- <span v-if="modelValue" class="selected-check" aria-label="已选择">✓</span> -->
     </div>
     <div v-if="open && query && !modelValue" class="suggestions">
       <p v-if="composing" role="status">正在输入…</p>
@@ -177,11 +177,16 @@ onBeforeUnmount(invalidate)
             }}<small v-if="driverName(driver) !== englishName(driver)">{{
               englishName(driver)
             }}</small></span
-          ><span class="muted">{{ guessedIds.includes(driver.id) ? '已猜测' : '选择 ↵' }}</span>
+          ><span class="muted"
+            ><template v-if="guessedIds.includes(driver.id)">已猜测</template
+            ><template v-else>选择 <RaceIcon name="enter" /></template
+          ></span>
         </li>
       </ul>
     </div>
     <p v-if="error && !open" role="alert" class="field-error">{{ error }}</p>
-    <p class="search-help">支持中文与英文 · ↑ ↓ 选择 · Enter 确认</p>
+    <p class="search-help">
+      支持中文与英文 · <RaceIcon name="up" /> <RaceIcon name="down" /> 选择 · Enter 确认
+    </p>
   </div>
 </template>

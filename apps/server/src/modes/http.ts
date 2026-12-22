@@ -3,6 +3,8 @@ import type { Database } from '@f1/database'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
+  quickLimits,
+  assistRequestSchema,
   quickCreateSchema,
   quickReplaceSchema,
   modeGuessSchema,
@@ -223,9 +225,9 @@ export function registerModes(
     if (!options.quick) throw new ApiError(503, 'MODES_DISABLED', 'Quick disabled')
     return quickOptionsSchema.parse({
       contract: 'quick-v2',
-      modes: ['beginner', 'normal', 'historical'].map((difficulty) => ({
+      modes: (['beginner', 'normal', 'historical'] as const).map((difficulty) => ({
         difficulty,
-        maxAttempts: 8,
+        maxAttempts: quickLimits[difficulty],
       })),
     })
   })
@@ -264,6 +266,20 @@ export function registerModes(
     return run(request, 'quick', true, (tx, who) =>
       service!.operation(tx, who, body.idempotencyKey, 'quick:replace', body, () =>
         service!.quickCreate(tx, who, body.difficulty, body),
+      ),
+    )
+  })
+
+  app.get('/api/v3/quick/games/:id/catalog', (request) => {
+    parseRequest(empty, request.query)
+    return run(request, 'quick', false, (tx, who) => service!.catalog(tx, who, id(request)))
+  })
+  app.post('/api/v3/quick/games/:id/assist', (request) => {
+    const body = parseRequest(assistRequestSchema, request.body),
+      gameId = id(request)
+    return run(request, 'quick', true, (tx, who) =>
+      service!.operation(tx, who, body.idempotencyKey, 'quick:assist:' + gameId, body, () =>
+        service!.assist(tx, who, gameId, body),
       ),
     )
   })

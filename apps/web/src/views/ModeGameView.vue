@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
+import QuickTools from '../components/game/QuickTools.vue'
+import type { Assist, QuickGame } from '@f1/shared'
 import AwardPanel from '../components/AwardPanel.vue'
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
   isPlaying,
@@ -14,10 +17,48 @@ import AppFooter from '../components/layout/AppFooter.vue'
 import DriverSearch from '../components/game/DriverSearch.vue'
 import GuessTable from '../components/game/GuessTable.vue'
 import ConfirmGameDialog from '../components/game/ConfirmGameDialog.vue'
+import RaceDialog from '../components/common/RaceDialog.vue'
 import AnswerProfileCard from '../components/game/AnswerProfile.vue'
 import { modesApi, modeSession } from '../services/modes'
 import { api, ApiError } from '../services/api'
 import { driverName, modeLabels } from '../services/display'
+const assist = ref<Assist>()
+function syncAssist(result: QuickGame | DailyV2Entry) {
+  assist.value = 'assist' in result ? result.assist : undefined
+}
+async function useAssist(kind: 'hint' | 'final') {
+  const current = game.value,
+    request = generation
+  if (
+    !current ||
+    !assist.value ||
+    daily.value ||
+    busy.value ||
+    !playable.value ||
+    uncertain.value ||
+    revealUncertain.value
+  )
+    return
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await modesApi.assist(current.id, {
+      kind,
+      expectedHints: assist.value.hints.length,
+      attempt: current.attemptsUsed,
+      idempotencyKey: crypto.randomUUID(),
+    })
+    if (request === generation) {
+      game.value = result.game
+      syncAssist(result)
+    }
+  } catch (e) {
+    if (request === generation)
+      error.value = e instanceof Error ? e.message : '提示未确认，请同步对局'
+  } finally {
+    if (request === generation) busy.value = false
+  }
+}
 const route = useRoute(),
   daily = computed(() => route.path.startsWith('/daily-v2/')),
   game = ref<GameResponse>(),
@@ -28,6 +69,7 @@ const route = useRoute(),
   error = ref(''),
   constructors = ref<Record<string, string>>({}),
   uncertain = ref(false)
+const dismissedGame = ref('')
 const revealOpen = ref(false),
   revealUncertain = ref(false)
 let revealRequest: { id: string; key: string } | undefined
@@ -73,6 +115,7 @@ async function load() {
       : await modesApi.quick(String(route.params.id))
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     if ('state' in result) entry.value = result
     if (result.game.answer) void loadProfile()
     constructors.value = Object.fromEntries(
@@ -104,6 +147,17 @@ async function loadProfile() {
     if (current === generation) profileLoading.value = false
   }
 }
+const submitButton = ref<HTMLButtonElement>()
+async function selectCandidate(driver: PublicDriver) {
+  selected.value = driver
+  await nextTick()
+  submitButton.value?.focus()
+}
+function confirmCandidate(driver: PublicDriver) {
+  if (busy.value || uncertain.value || revealUncertain.value || !playable.value) return
+  selected.value = driver
+  void guess()
+}
 async function guess() {
   if (!game.value || !selected.value || busy.value || revealUncertain.value || !playable.value)
     return
@@ -121,6 +175,7 @@ async function guess() {
         : await modesApi.quickGuess(id, body)
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     if ('state' in result) entry.value = result
     if (result.game.answer) void loadProfile()
     selected.value = null
@@ -149,6 +204,7 @@ async function reveal() {
     const result = await modesApi.quickReveal(current.id, { idempotencyKey: revealRequest.key })
     if (request !== generation) return
     game.value = result.game
+    syncAssist(result)
     revealOpen.value = false
     revealUncertain.value = false
     revealRequest = undefined
@@ -188,9 +244,9 @@ onBeforeUnmount(() => generation++)
   <AppHeader />
   <main id="main-content" class="shell game-main">
     <RouterLink class="button secondary back-link" :to="daily ? '/play/daily' : '/play/quick'"
-      >← 返回模式选择</RouterLink
+      ><RaceIcon name="left" /> 返回模式选择</RouterLink
     >
-    <header class="page-heading">
+    <header class="page-heading race-heading">
       <div>
         <p class="eyebrow">{{ daily ? 'DAILY CHALLENGE' : 'QUICK RACE' }}</p>
         <h1>{{ daily ? '每日挑战' : '快速游戏' }}</h1>
@@ -201,7 +257,7 @@ onBeforeUnmount(() => generation++)
         :data-tone="
           game.status === 'won' ? 'success' : entry?.state === 'expired' ? 'neutral' : 'blue'
         "
-        >{{ stateLabel }}</span
+        >{{ modeLabels[game.difficulty].name }} · {{ stateLabel }}</span
       >
     </header>
     <p v-if="loading" role="status">正在恢复游戏…</p>
@@ -210,18 +266,19 @@ onBeforeUnmount(() => generation++)
       同步 / 重试恢复</button
     ><template v-if="game && !loading"
       ><div class="game-banner">
-        <div>
-          <span class="status-badge">{{ modeLabels[game.difficulty].name }}</span>
-          <h2 class="race-number">
-            {{ game.attemptsRemaining }} <small>/ {{ game.maxAttempts }} 次机会</small>
-          </h2>
-          <p>
-            已使用 {{ game.attemptsUsed }} / {{ game.maxAttempts }} 次 · 剩余
-            {{ game.attemptsRemaining }} 次
-          </p>
+        <div class="lap-readout">
+          <span>已使用 {{ game.attemptsUsed }} / {{ game.maxAttempts }} 次</span
+          ><span
+            >剩余
+            <b class="race-number">{{ String(game.attemptsRemaining).padStart(2, '0') }}</b>
+            次</span
+          >
+        </div>
+        <div class="lap-track" aria-hidden="true">
+          <i v-for="i in game.maxAttempts" :key="i" :class="{ filled: i <= game.attemptsUsed }"></i>
         </div>
         <progress
-          class="race-progress"
+          class="sr-only"
           :max="game.maxAttempts"
           :value="game.attemptsUsed"
           :aria-label="`已用 ${game.attemptsUsed} 次，共 ${game.maxAttempts} 次机会`"
@@ -245,7 +302,11 @@ onBeforeUnmount(() => generation++)
             :guessed-ids="game.guesses.map((g) => g.driver.id)"
             :disabled="busy || uncertain || revealUncertain"
             @confirm="guess"
-          /><button class="button primary" :disabled="!selected || busy || revealUncertain">
+          /><button
+            ref="submitButton"
+            class="button primary"
+            :disabled="!selected || busy || revealUncertain"
+          >
             {{ uncertain ? '重试同一次提交' : '提交猜测' }}
           </button>
           <button
@@ -260,22 +321,78 @@ onBeforeUnmount(() => generation++)
           <p v-if="uncertain">上次提交结果尚未确认。重试同一车手会使用原请求标识，请勿更换车手。</p>
         </form>
       </section>
-      <section v-if="game.answer" class="ui-panel game-result-panel">
-        <h2>
-          {{
+      <QuickTools
+        v-if="playable && !daily && assist"
+        :key="game.id"
+        :game="game"
+        :assist="assist"
+        :constructors="constructors"
+        :disabled="busy || uncertain || revealUncertain"
+        @select="selectCandidate"
+        @confirm="confirmCandidate"
+        @assist="useAssist"
+      />
+      <template v-if="game.answer">
+        <button
+          class="button secondary show-result"
+          aria-haspopup="dialog"
+          @click="dismissedGame = ''"
+        >
+          查看本局结果
+        </button>
+        <RaceDialog
+          :key="game.id"
+          :open="dismissedGame !== game.id"
+          :title="
             game.status === 'won' ? '冲线成功' : game.status === 'lost' ? '未猜中' : '已查看答案'
-          }}
-        </h2>
-        <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
-        <AwardPanel mode="notice" :key="game.id" />
-        <p v-if="!profile">{{ driverName(game.answer) }}</p>
-        <AnswerProfileCard
-          :profile="profile"
-          :loading="profileLoading"
-          :error="profileError"
-          @retry="loadProfile"
-        />
-      </section>
+          "
+          @dismiss="dismissedGame = game.id"
+        >
+          <section class="game-result-panel">
+            <div class="finish-banner">
+              <p class="eyebrow">{{ assist?.finalists ? 'FINAL LAP' : 'RACE RESULT' }}</p>
+              <p v-if="daily && game.status === 'won'" role="status">+1 积分（归题目日期）</p>
+              <p v-if="game.status === 'won' && assist" class="finish-rank">
+                {{
+                  game.attemptsRemaining === 0
+                    ? '绝地翻盘'
+                    : assist.hints.length
+                      ? '成功冲线'
+                      : '完美推理'
+                }}
+              </p>
+              <dl class="race-stats">
+                <div>
+                  <dt>猜测次数</dt>
+                  <dd>{{ game.attemptsUsed }} / {{ game.maxAttempts }}</dd>
+                </div>
+                <template v-if="assist"
+                  ><div>
+                    <dt>已获提示</dt>
+                    <dd>{{ assist.hints.length }} 条</dd>
+                  </div>
+                  <div>
+                    <dt>最后一圈</dt>
+                    <dd>{{ assist.finalists ? '已使用' : '未使用' }}</dd>
+                  </div></template
+                >
+              </dl>
+            </div>
+            <AwardPanel mode="notice" :key="game.id" />
+            <p v-if="!profile">{{ driverName(game.answer) }}</p>
+            <AnswerProfileCard
+              :profile="profile"
+              :loading="profileLoading"
+              :error="profileError"
+              @retry="loadProfile"
+            />
+          </section>
+          <template #actions>
+            <RouterLink class="button secondary" to="/">返回首页</RouterLink
+            ><RouterLink class="button primary" :to="daily ? '/play/daily' : '/play/quick'"
+              >{{ daily ? '返回每日一题' : '再来一局 · 选难度' }} <RaceIcon name="right"
+            /></RouterLink> </template></RaceDialog
+      ></template>
       <GuessTable
         :guesses="game.guesses"
         :constructors="constructors"

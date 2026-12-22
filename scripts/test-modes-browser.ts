@@ -8,7 +8,7 @@ import { createDatabase } from '@f1/database'
 import { sql } from 'drizzle-orm'
 import { buildApp } from '../apps/server/src/app.js'
 import { secret } from '../apps/server/src/identity/crypto.js'
-import { pointsProfileSchema } from '@f1/shared'
+import { pointsProfileSchema, quickGameSchema } from '@f1/shared'
 import { captureV3 } from './lib/v3-visual.js'
 const input = process.env.MODES_BROWSER_DATABASE_URL ?? process.env.MODES_TEST_DATABASE_URL,
   runtime = process.env.MODES_BROWSER_RUNTIME_URL ?? process.env.MODES_TEST_RUNTIME_URL
@@ -185,8 +185,12 @@ try {
   expect((await page.request.get(origin + '/api/games/' + old + '/answer-profile')).status()).toBe(
     409,
   )
-  await expect(page.getByText(/已使用 0 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 0 \/ 12 次/)).toBeVisible()
   const search = page.getByRole('combobox')
+  await page.getByRole('button', { name: '筛选车手' }).click()
+  await page.getByLabel('分站冠军数', { exact: true }).fill('0')
+  await page.locator('.results button').filter({ hasText: 'beta' }).first().click()
+  await expect(search).toHaveValue(/beta/i)
   await search.fill('beta')
   await expect(page.getByRole('option').first()).toBeVisible()
   await search.press('ArrowDown')
@@ -206,16 +210,16 @@ try {
   ).toBeVisible()
   await expect(search).toBeDisabled()
   await page.getByRole('button', { name: '重试同一次提交', exact: true }).click()
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   expect(
     (await admin.db.execute(sql`SELECT * FROM game_guesses WHERE game_id=${old}`)).rows,
   ).toHaveLength(1)
   await page.unroute('**/api/v3/quick/games/*/guess')
   await page.reload()
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   await captureV3(page, 'quick', page.getByRole('combobox'))
   checks.push(
-    'historical quick eight attempts, keyboard selection, lost-response idempotent retry and refresh',
+    'historical quick twelve attempts, keyboard selection, lost-response idempotent retry and refresh',
   )
   await page.goto(origin + '/play/quick')
   const resume = page
@@ -225,7 +229,7 @@ try {
   await resume.focus()
   await resume.press('Enter')
   await expect(page).toHaveURL(origin + '/quick/' + old)
-  await expect(page.getByText(/已使用 1 \/ 8 次/)).toBeVisible()
+  await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
   await page.goto(origin + '/play/quick')
   await page
     .locator('.difficulty-card')
@@ -264,7 +268,7 @@ try {
     await input.press('Enter')
     await target.getByRole('button', { name: '提交猜测', exact: true }).click()
   }
-  for (const query of ['alpha', 'beta', '塞纳']) {
+  for (const query of ['gamma', 'beta', '塞纳']) {
     await chooseAndSubmit(query)
     await expect(page.getByRole('button', { name: '提交猜测', exact: true })).toBeDisabled()
   }
@@ -290,6 +294,15 @@ try {
   checks.push(
     'Chinese/English search, shared feedback table, four widths and sticky submit in reduced keyboard-sized viewport',
   )
+  await page.getByRole('button', { name: '使用提示' }).click()
+  await expect(page.locator('.quick-tools .clue')).toHaveCount(1)
+  await page.getByRole('button', { name: /一键应用线索/ }).click()
+  const drawer = page.getByRole('dialog', { name: '筛选车手' })
+  await expect(drawer.locator('.results button').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).not.toBeVisible()
+  await page.reload()
+  await expect(page.locator('.quick-tools .clue')).toHaveCount(1)
   let completedDaily = ''
   for (const name of ['新手模式', '普通模式', '历史困难']) {
     await page.goto(origin + '/play/daily')
@@ -307,7 +320,12 @@ try {
     expect((await page.request.get(answerPath)).status()).toBe(409)
     const guessPath = origin + '/api/v3/daily/entries/' + id + '/guess'
     const settled = page.waitForResponse((response) => response.url() === guessPath)
-    await chooseAndSubmit(answer.split(':')[2]!.replaceAll('_', ' '))
+    await chooseAndSubmit(
+      answer
+        .split(':')[2]!
+        .replace(/^identity_/, '')
+        .replaceAll('_', ' '),
+    )
     const first = await settled
     expect(first.status()).toBe(200)
     const replay = await page.request.post(guessPath, {
@@ -357,6 +375,15 @@ try {
   await page.goto(origin + '/achievements')
   const awards = page.getByRole('region', { name: '生涯成就' })
   await expect(awards.locator('article')).toHaveCount(71)
+  const medals = awards.locator('article img')
+  await expect(medals).toHaveCount(71)
+  await expect
+    .poll(() =>
+      medals.evaluateAll((images) =>
+        images.every((img) => img instanceof HTMLImageElement && img.naturalWidth > 0),
+      ),
+    )
+    .toBe(true)
   await expect(awards.getByText('隐藏成就', { exact: true }).first()).toBeVisible()
   await expect(awards.locator('select')).toHaveCount(0)
   const switches = awards.getByRole('switch')
@@ -437,9 +464,20 @@ try {
   )
   expect(profile.trend.at(-1)).toMatchObject({ actualDelta: 3, eventCount: 3 })
   await page.goto(origin + '/profile')
-  await expect(page.getByText('当前总积分：')).toContainText('3')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const summaryCells = page.locator('.career-row .race-totals p,.career-row .showcase')
+  await expect(summaryCells).toHaveCount(3)
+  await expect
+    .poll(() =>
+      summaryCells.evaluateAll(
+        (cells) => new Set(cells.map((c) => c.getBoundingClientRect().height)).size,
+      ),
+    )
+    .toBe(1)
+  await expect(page.getByText('当前总积分')).toContainText('3')
   const card = page.locator('.points-summary')
-  await expect(card.getByText('✦ 杆位专家')).toBeVisible()
+  await expect(card.locator('.career-title')).toHaveText('杆位专家')
+  await expect(card.locator('.career-title svg[data-icon="spark"]')).toBeVisible()
   await expect(card.getByRole('figure')).toHaveCount(1)
   await expect(card.getByText('成就点数 AP')).toBeVisible()
   for (const width of [375, 1280]) {
@@ -512,18 +550,19 @@ try {
   })
   await page.reload()
   await expect(heatmap.locator('button.activity-cell')).toHaveCount(numberOfDays)
-  await page.getByLabel('积分年份').selectOption('2024')
+  await page.getByRole('combobox', { name: '积分年份' }).click()
+  await page.getByRole('option', { name: '2024', exact: true }).click()
   await expect(heatmap.locator('button.activity-cell')).toHaveCount(366)
   await expect(heatmap.locator('.activity-total')).toContainText('+28')
   const tones = ['negative', 'zero', 'light', 'light', 'medium', 'medium', 'strong']
   const colors = [
     'rgb(243, 163, 154)',
     'rgb(233, 237, 241)',
-    'rgb(187, 221, 247)',
-    'rgb(187, 221, 247)',
-    'rgb(82, 153, 207)',
-    'rgb(82, 153, 207)',
-    'rgb(32, 88, 134)',
+    'rgb(157, 225, 201)',
+    'rgb(157, 225, 201)',
+    'rgb(52, 173, 137)',
+    'rgb(52, 173, 137)',
+    'rgb(5, 100, 73)',
   ]
   for (let i = 0; i < tones.length; i++) {
     const cell = heatmap.locator('button.activity-cell').nth(i)
@@ -542,7 +581,8 @@ try {
   checks.push(
     'STG04 synthetic historic-year UI fixture verifies leap day, 7 boundary computed colors and year switching; live database checks stay separate',
   )
-  await page.getByLabel('记录类型').selectOption('daily-v2')
+  await page.getByRole('combobox', { name: '记录类型' }).click()
+  await page.getByRole('option', { name: '每日挑战（三难度）', exact: true }).click()
   await expect(
     page.getByRole('table', { name: '仅当前身份可见的游戏记录' }).locator('tbody tr'),
   ).toHaveCount(3)
@@ -583,8 +623,12 @@ try {
         ...liveRanks,
         currentUser: null,
         total: 4,
-        rows: liveRanks.rows.slice(0, 4).map((row: Record<string, unknown>, i: number) => ({
-          ...row,
+        rows: Array.from({ length: 4 }, (_, i) => ({
+          ...(liveRanks.rows[i] ?? {
+            ...liveRanks.rows[0],
+            principalId: randomUUID(),
+            displayName: 'Fixture ' + i,
+          }),
           rank: [1, 2, 3, 3][i],
           score: [3, 2, 1, 1][i],
         })),
@@ -610,7 +654,8 @@ try {
   checks.push(
     'STG04 podium computed gold/silver/bronze row colors and equal P3 ranks using explicit UI fixture',
   )
-  await page.getByLabel('榜单').selectOption('daily')
+  await page.getByRole('combobox', { name: '榜单' }).click()
+  await page.getByRole('option', { name: '每日积分变化', exact: true }).click()
   await expect(page.getByRole('table', { name: /积分变化排名/ })).toContainText('3')
   const username = 'local_' + randomUUID().slice(0, 8)
   const email = username + '@example.invalid'
@@ -692,8 +737,48 @@ try {
       )
     ).rows[0]!.answer
     await independent.goto(origin + '/quick/' + current)
-    await chooseAndSubmit(answer.split(':')[2]!.replaceAll('_', ' '), independent)
+    const snapshot = async () =>
+      quickGameSchema.parse(
+        await (await independent.request.get(origin + '/api/v3/quick/games/' + current)).json(),
+      )
+    const { game } = await snapshot()
+    const submit = independent.getByRole('button', { name: '提交猜测', exact: true })
+    const targetName = (
+      await admin.db.execute<{ name: string }>(
+        sql`SELECT family_name AS name FROM drivers WHERE id=${answer}`,
+      )
+    ).rows[0]!.name
+    for (let used = game.attemptsUsed; used < game.maxAttempts - 1; used++) {
+      await independent.getByRole('button', { name: '筛选车手' }).click()
+      const results = independent.locator('.quick-tools .results button')
+      await expect(results.first()).toBeVisible()
+      await results.filter({ hasNotText: targetName }).first().click()
+      await submit.click()
+      await expect(
+        independent.getByText('已使用 ' + (used + 1) + ' / ' + game.maxAttempts + ' 次', {
+          exact: false,
+        }),
+      ).toBeVisible()
+    }
+    await independent.getByRole('button', { name: /最后一圈/ }).click()
+    const picks = independent.locator('.shortlist button')
+    await expect(picks).toHaveCount(5)
+    const state = await snapshot()
+    expect(state.game.answer).toBeUndefined()
+    const index = state.assist!.finalists!.findIndex((r) => r.id === answer)
+    expect(index).toBeGreaterThanOrEqual(0)
+    await independent.reload()
+    await independent.getByRole('button', { name: /最后一圈/ }).click()
+    await expect(picks).toHaveCount(5)
+    const confirm = independent.getByRole('button', { name: /确认最终猜测/ })
+    await expect(confirm).toBeDisabled()
+    await picks.nth(index).click()
+    await expect(picks.nth(index)).toHaveAttribute('aria-pressed', 'true')
+    expect((await snapshot()).game.attemptsRemaining).toBe(1)
+    await confirm.click()
     await expect(independent.getByRole('heading', { name: '冲线成功' })).toBeVisible()
+    await expect(independent.getByText(/绝地翻盘/)).toBeVisible()
+    checks.push('final lap restores the same five choices and settles only on explicit submission')
     const settled = await independent.request.get(origin + '/api/v3/me/profile')
     expect(pointsProfileSchema.parse(await settled.json()).balance).toBe(3)
   } finally {
@@ -761,6 +846,10 @@ try {
     'quick-revealed',
     page.getByRole('heading', { name: '已查看答案', exact: true }),
   )
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: '查看本局结果' }).click()
+  await expect(page.getByRole('dialog', { name: '已查看答案' })).toBeVisible()
   checks.push('confirmed quick reveal persists terminal result and full profile across reload')
   for (const path of ['/daily', '/match', '/game']) {
     await page.goto(origin + path)

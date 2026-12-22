@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from './common/RaceIcon.vue'
 import { ref, computed, watch, inject } from 'vue'
 import { awardBook, garage, saved } from '@f1/shared'
 import { request } from '../services/api'
@@ -103,9 +104,9 @@ async function save(next: string[], title: string | null) {
   <template v-if="mode === 'summary'">
     <slot name="identity" :wearing="wearing" />
     <div class="profile-points career-row">
-      <div class="totals">
+      <div class="totals race-totals">
         <p>
-          当前总积分：<strong class="points-score">{{ balance }}</strong>
+          当前总积分<strong class="points-score">{{ balance }}</strong>
         </p>
         <p>
           成就点数 AP<strong class="points-score">{{ book ? ap : '—' }}</strong>
@@ -151,12 +152,11 @@ async function save(next: string[], title: string | null) {
         }}</small
       >
       <p>
-        当前称号 · {{ wearing ?? '未佩戴' }}　<small
-          >在已解锁的成就卡片上佩戴或卸下称号，不占展示名额。</small
-        >
+        <strong>当前称号 · {{ wearing ?? '未佩戴' }}</strong
+        ><small>在已解锁的成就卡片上佩戴或卸下称号，不占展示名额。</small>
       </p>
     </div>
-    <nav>
+    <nav class="race-switch" aria-label="成就分类">
       <button v-for="g in groups" :key="g" :aria-pressed="tab === g" @click="chooseTab(g)">
         {{ g }}
       </button>
@@ -166,7 +166,12 @@ async function save(next: string[], title: string | null) {
         ><h2>车手图鉴 · {{ collection.collected }} / {{ collection.total }}</h2>
         <div class="grid collection-grid">
           <article v-for="(d, i) in collection.rows" :key="i" :class="{ locked: !d.collected }">
-            <small>{{ d.collected ? '✓ 已收录' : '尚未收录' }} · 首秀 {{ d.year ?? '?' }}</small>
+            <small
+              ><RaceIcon v-if="d.collected" name="check" />{{
+                d.collected ? '已收录' : '尚未收录'
+              }}
+              · 首秀 {{ d.year ?? '?' }}</small
+            >
             <h3 lang="en" :style="{ '--letters': d.name.length }">{{ d.name }}</h3>
             <p lang="zh-CN" :style="{ '--letters': d.nameZh?.length ?? 5 }">
               {{ d.nameZh ?? '暂无中文名' }}
@@ -182,7 +187,7 @@ async function save(next: string[], title: string | null) {
         </nav></template
       >
     </template>
-    <div v-else class="grid">
+    <div v-else class="grid" :key="tab">
       <article v-for="a in shown" :key="a.id" :class="{ locked: !a.earned }">
         <small>{{ a.tier }} · {{ a.ap }} AP</small>
         <img
@@ -246,8 +251,22 @@ async function save(next: string[], title: string | null) {
 .medals figure {
   margin: 0;
 }
+.career-row,
 .totals {
-  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 14px;
+}
+.career-row .totals p,
+.career-row .showcase {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border: var(--stroke-control);
+  border-radius: 16px;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .totals strong {
   display: block;
@@ -257,7 +276,7 @@ async function save(next: string[], title: string | null) {
   flex: 1;
   min-width: 0;
   border-left: var(--stroke-data);
-  padding-left: clamp(16px, 3vw, 40px);
+  padding: 16px 20px;
 }
 .summary-line {
   justify-content: space-between;
@@ -380,11 +399,12 @@ async function save(next: string[], title: string | null) {
   background: var(--surface-muted);
 }
 .awards article img {
-  width: 112px;
+  width: 80px;
+  aspect-ratio: 1;
 }
 .locked img {
   filter: grayscale(1);
-  opacity: 0.6;
+  opacity: 0.68;
 }
 .awards article small {
   font-weight: 700;
@@ -458,11 +478,12 @@ progress::-moz-progress-bar {
   }
   .totals {
     justify-content: space-around;
+    gap: 8px;
   }
   .showcase {
     border-left: none;
     border-top: var(--stroke-data);
-    padding: 16px 0 0;
+    padding: 14px;
   }
   .medals {
     font-size: 12px;

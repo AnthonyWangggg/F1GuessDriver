@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
 import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
@@ -328,7 +329,10 @@ onBeforeUnmount(() => {
 <template>
   <AppHeader />
   <main id="main-content" class="shell bo3-page">
-    <RouterLink class="button secondary back-link" to="/play/match">← 难度选择</RouterLink>
+    <RouterLink class="button secondary back-link" to="/play/match"
+      ><RaceIcon name="left" /> 难度选择</RouterLink
+    >
+    <p class="eyebrow">HEAD TO HEAD</p>
     <h1>BO3 随机匹配</h1>
     <p v-if="loading" role="status">正在恢复服务器状态…</p>
     <p v-if="store.error && !resultOpen" role="alert">{{ store.error }}</p>
@@ -340,7 +344,10 @@ onBeforeUnmount(() => {
     >
       重试未确认操作
     </button>
-    <section v-if="state?.status === 'queued' && !series" aria-label="等待匹配">
+    <section v-if="state?.status === 'queued' && !series" aria-label="等待匹配" class="queue-panel">
+      <div class="start-lights" aria-hidden="true">
+        <i v-for="i in 5" :key="i" :style="{ 'animation-delay': i * 150 + 'ms' }"></i>
+      </div>
       <h2>正在等待 · {{ modeLabels[state.difficulty].name }}</h2>
       <p>
         已等待 {{ Math.max(0, 120 - seconds(state.expiresAt)) }} 秒 · 剩余
@@ -364,7 +371,9 @@ onBeforeUnmount(() => {
       <section class="bo3-scoreboard" aria-label="赛事比分">
         <strong>BO3 · 第 {{ round.number }} 局</strong>
         <span v-if="round.special">决胜题</span>
-        <span class="race-number">本人 {{ score }} 对手</span>
+        <span class="race-number" :key="score"
+          ><small>本人</small> {{ score }} <small>对手</small></span
+        >
         <span>{{
           finished
             ? '已结束'
@@ -453,23 +462,32 @@ onBeforeUnmount(() => {
                   :key="key"
                   :class="'bo3-color-' + feedback"
                   :aria-label="`${key}：${feedbackLabels[feedback]}`"
-                  >{{
-                    feedback === 'correct'
-                      ? '✓'
-                      : feedback === 'partial'
-                        ? '≈'
-                        : feedback === 'unavailable'
-                          ? '?'
-                          : '×'
-                  }}</span
-                >
+                  ><RaceIcon
+                    :name="
+                      feedback === 'correct'
+                        ? 'check'
+                        : feedback === 'partial'
+                          ? 'partial'
+                          : feedback === 'unavailable'
+                            ? 'unknown'
+                            : 'close'
+                    "
+                /></span>
               </div>
             </li>
           </ol>
         </section>
       </div>
       <p v-if="!finished && !resultOpen && round.status === 'revealed' && round.answer">
-        {{ resultLabel }} · {{ driverName(round.answer) }}
+        {{ resultLabel }}
+        <button
+          v-if="seconds(round.resultUntil) > 0"
+          class="button secondary show-result"
+          aria-haspopup="dialog"
+          @click="dismissedRound = ''"
+        >
+          查看本局结果
+        </button>
       </p>
       <section class="round-history">
         <h2>小局记录</h2>

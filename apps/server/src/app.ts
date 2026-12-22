@@ -246,7 +246,7 @@ export function buildApp({
       await database.execute(sql`SELECT 1`)
       // C's compatibility reader needs these additive columns even with new features disabled.
       await database.execute(
-        sql`SELECT mode_contract,principal_id,revision FROM game_sessions LIMIT 0`,
+        sql`SELECT mode_contract,principal_id,revision,quick_assist FROM game_sessions LIMIT 0`,
       )
       // D's private history/source readers require the additive BO3 migration even when flags off.
       await database.execute(sql`SELECT bo3_series_id FROM points_ledger LIMIT 0`)

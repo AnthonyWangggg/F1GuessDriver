@@ -179,7 +179,7 @@ describe.skipIf(!input || !runtimeInput)(
       expect(r).toEqual({ role: 'f1_identity_test_app', ddl: false, del: false, history: false })
       expect(
         (await admin.db.execute(sql`SELECT * FROM drizzle.__drizzle_migrations`)).rows,
-      ).toHaveLength(16)
+      ).toHaveLength(17)
     })
     it('supports duplicate usernames with unique four-digit tags and email canonicalization', async () => {
       const x = new Browser(),

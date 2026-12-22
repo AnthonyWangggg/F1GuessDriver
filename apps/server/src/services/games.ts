@@ -26,6 +26,8 @@ import {
   normalizeDisplaySearch,
 } from '@f1/shared'
 import { compareDrivers } from '../game/rules.js'
+import { quickLimits } from '@f1/shared'
+import { selectQuick } from '../game/quick.js'
 import { answerPool, DIFFICULTIES, beginnerGroups, selectBeginner } from '../game/difficulty.js'
 import { ApiError } from './errors.js'
 import type { OwnerGuard, IdentityTx } from '../identity/access.js'
@@ -229,7 +231,14 @@ export class GameService {
             'DATASET_UNAVAILABLE',
             'New games require a valid v3 snapshot; no legacy fallback',
           )
-        const answerDriverId = await this.chooseAnswer(tx, metadata, difficulty)
+        const answerDriverId = quickPrincipalId
+          ? selectQuick(
+              await this.eligibleSnapshots(tx, metadata),
+              difficulty,
+              Number(metadata.statsAsOf.slice(0, 4)),
+              this.chooseIndex,
+            ).driverId
+          : await this.chooseAnswer(tx, metadata, difficulty)
         const [session] = await tx
           .insert(gameSessions)
           .values({
@@ -239,7 +248,10 @@ export class GameService {
             status: metadata.rulesVersion !== 'v1' ? 'playing' : 'active',
             datasetVersion: metadata.version,
             answerDriverId,
-            maxAttempts: quickPrincipalId ? 8 : DIFFICULTIES[difficulty].maxAttempts,
+            quickAssist: quickPrincipalId ? { hints: [] } : null,
+            maxAttempts: quickPrincipalId
+              ? quickLimits[difficulty]
+              : DIFFICULTIES[difficulty].maxAttempts,
             modeContract: quickPrincipalId ? 'quick-v2' : 'legacy',
             principalId: quickPrincipalId ?? null,
           })

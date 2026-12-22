@@ -3,6 +3,7 @@ import {
   answerProfileSchema,
   modesCapabilitiesSchema,
   modesSessionSchema,
+  catalogSchema,
   quickActiveSchema,
   quickGameSchema,
   dailyV2EntrySchema,
@@ -37,6 +38,10 @@ export const modesApi = {
   quick: (id: string) => request('/v3/quick/games/' + encodeURIComponent(id), quickGameSchema),
   create: (body: object) => write('quick', 'quick/games', body, quickGameSchema),
   replace: (body: object) => write('quick', 'quick/replace', body, quickGameSchema),
+  catalog: (id: string) =>
+    request('/v3/quick/games/' + encodeURIComponent(id) + '/catalog', catalogSchema),
+  assist: (id: string, body: object) =>
+    write('quick', 'quick/games/' + encodeURIComponent(id) + '/assist', body, quickGameSchema),
   quickGuess: (id: string, body: object) =>
     write('quick', 'quick/games/' + encodeURIComponent(id) + '/guess', body, quickGameSchema),
   quickReveal: (id: string, body: object) =>
