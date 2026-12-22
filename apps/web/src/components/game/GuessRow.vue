@@ -14,14 +14,18 @@ const columns = computed(() => attributeKeys(props.rulesVersion ?? 'v1'))
 </script>
 <template>
   <tr class="guess-row" :class="{ 'winning-row': guess.isCorrect }">
+    <td class="attempt-column">
+      <span class="attempt-index">{{ String(guess.attemptNumber).padStart(2, '0') }}</span>
+    </td>
     <th scope="row" class="driver-column">
-      <span class="attempt-index">{{ String(guess.attemptNumber).padStart(2, '0') }}</span
-      ><span class="driver-name" :title="englishName(guess.driver)"
-        ><span class="driver-primary">{{ driverName(guess.driver) }}</span
-        ><small v-if="driverName(guess.driver) !== englishName(guess.driver)">{{
-          englishName(guess.driver)
-        }}</small></span
-      >
+      <span class="driver-label"
+        ><span class="driver-name" :title="englishName(guess.driver)"
+          ><span class="driver-primary">{{ englishName(guess.driver) }}</span
+          ><small v-if="driverName(guess.driver) !== englishName(guess.driver)">{{
+            driverName(guess.driver)
+          }}</small></span
+        >
+      </span>
     </th>
     <AttributeCell
       v-for="(key, position) in columns"

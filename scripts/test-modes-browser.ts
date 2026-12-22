@@ -295,9 +295,14 @@ try {
     'Chinese/English search, shared feedback table, four widths and sticky submit in reduced keyboard-sized viewport',
   )
   await page.getByRole('button', { name: '使用提示' }).click()
-  await expect(page.locator('.quick-tools [aria-live] p')).toHaveCount(1)
+  await expect(page.locator('.quick-tools .clue')).toHaveCount(1)
+  await page.getByRole('button', { name: /一键应用线索/ }).click()
+  const drawer = page.getByRole('dialog', { name: '筛选车手' })
+  await expect(drawer.locator('.results button').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).not.toBeVisible()
   await page.reload()
-  await expect(page.locator('.quick-tools [aria-live] p')).toHaveCount(1)
+  await expect(page.locator('.quick-tools .clue')).toHaveCount(1)
   let completedDaily = ''
   for (const name of ['新手模式', '普通模式', '历史困难']) {
     await page.goto(origin + '/play/daily')
@@ -370,6 +375,15 @@ try {
   await page.goto(origin + '/achievements')
   const awards = page.getByRole('region', { name: '生涯成就' })
   await expect(awards.locator('article')).toHaveCount(71)
+  const medals = awards.locator('article img')
+  await expect(medals).toHaveCount(71)
+  await expect
+    .poll(() =>
+      medals.evaluateAll((images) =>
+        images.every((img) => img instanceof HTMLImageElement && img.naturalWidth > 0),
+      ),
+    )
+    .toBe(true)
   await expect(awards.getByText('隐藏成就', { exact: true }).first()).toBeVisible()
   await expect(awards.locator('select')).toHaveCount(0)
   const switches = awards.getByRole('switch')
@@ -450,9 +464,20 @@ try {
   )
   expect(profile.trend.at(-1)).toMatchObject({ actualDelta: 3, eventCount: 3 })
   await page.goto(origin + '/profile')
-  await expect(page.getByText('当前总积分：')).toContainText('3')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const summaryCells = page.locator('.career-row .race-totals p,.career-row .showcase')
+  await expect(summaryCells).toHaveCount(3)
+  await expect
+    .poll(() =>
+      summaryCells.evaluateAll(
+        (cells) => new Set(cells.map((c) => c.getBoundingClientRect().height)).size,
+      ),
+    )
+    .toBe(1)
+  await expect(page.getByText('当前总积分')).toContainText('3')
   const card = page.locator('.points-summary')
-  await expect(card.getByText('✦ 杆位专家')).toBeVisible()
+  await expect(card.locator('.career-title')).toHaveText('杆位专家')
+  await expect(card.locator('.career-title svg[data-icon="spark"]')).toBeVisible()
   await expect(card.getByRole('figure')).toHaveCount(1)
   await expect(card.getByText('成就点数 AP')).toBeVisible()
   for (const width of [375, 1280]) {
@@ -532,11 +557,11 @@ try {
   const colors = [
     'rgb(243, 163, 154)',
     'rgb(233, 237, 241)',
-    'rgb(187, 221, 247)',
-    'rgb(187, 221, 247)',
-    'rgb(82, 153, 207)',
-    'rgb(82, 153, 207)',
-    'rgb(32, 88, 134)',
+    'rgb(157, 225, 201)',
+    'rgb(157, 225, 201)',
+    'rgb(52, 173, 137)',
+    'rgb(52, 173, 137)',
+    'rgb(5, 100, 73)',
   ]
   for (let i = 0; i < tones.length; i++) {
     const cell = heatmap.locator('button.activity-cell').nth(i)
@@ -733,16 +758,21 @@ try {
       ).toBeVisible()
     }
     await independent.getByRole('button', { name: /最后一圈/ }).click()
-    const picks = independent.locator('.quick-tools [aria-live] button')
+    const picks = independent.locator('.shortlist button')
     await expect(picks).toHaveCount(5)
     const state = await snapshot()
     expect(state.game.answer).toBeUndefined()
     const index = state.assist!.finalists!.findIndex((r) => r.id === answer)
     expect(index).toBeGreaterThanOrEqual(0)
     await independent.reload()
+    await independent.getByRole('button', { name: /最后一圈/ }).click()
     await expect(picks).toHaveCount(5)
+    const confirm = independent.getByRole('button', { name: /确认最终猜测/ })
+    await expect(confirm).toBeDisabled()
     await picks.nth(index).click()
-    await submit.click()
+    await expect(picks.nth(index)).toHaveAttribute('aria-pressed', 'true')
+    expect((await snapshot()).game.attemptsRemaining).toBe(1)
+    await confirm.click()
     await expect(independent.getByRole('heading', { name: '冲线成功' })).toBeVisible()
     await expect(independent.getByText(/绝地翻盘/)).toBeVisible()
     checks.push('final lap restores the same five choices and settles only on explicit submission')
@@ -813,6 +843,10 @@ try {
     'quick-revealed',
     page.getByRole('heading', { name: '已查看答案', exact: true }),
   )
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: '查看本局结果' }).click()
+  await expect(page.getByRole('dialog', { name: '已查看答案' })).toBeVisible()
   checks.push('confirmed quick reveal persists terminal result and full profile across reload')
   for (const path of ['/daily', '/match', '/game']) {
     await page.goto(origin + path)

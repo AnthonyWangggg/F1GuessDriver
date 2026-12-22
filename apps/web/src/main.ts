@@ -1,6 +1,7 @@
 import './styles/main.css'
 import './styles/points.css'
 import './styles/cel.css'
+import './styles/race.css'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'

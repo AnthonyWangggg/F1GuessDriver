@@ -4,39 +4,102 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>数据来源与使用说明</title>
+    <script src="/theme-init.js?v=stg06"></script>
     <style>
+      html {
+        background: #f0f3f8;
+        color: #10192a;
+        --paper: white;
+        --link: #c71435;
+        --edge: #dce2ed;
+      }
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        background: #0b0e15;
+        color: #f4f7ff;
+        --paper: #151a24;
+        --link: #ff6475;
+        --edge: #2a3140;
+      }
       body {
         max-width: 52rem;
         margin: 2rem auto;
-        padding: 0 1rem;
+        padding: clamp(1rem, 4vw, 3rem);
+        background: var(--paper);
+        border-radius: 24px;
+        overflow-wrap: anywhere;
         font:
           1rem/1.7 system-ui,
           sans-serif;
-        color: #15151e;
       }
       a {
-        color: #164b91;
+        color: var(--link);
+        text-underline-offset: 4px;
+      }
+      h1 {
+        line-height: 1.3;
+      }
+      h2 {
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--edge);
+        margin-top: 2rem;
+        font-size: 1.25rem;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      nav a {
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
       }
       code {
         overflow-wrap: anywhere;
       }
       aside {
         padding: 1rem;
-        border: 1px solid #666973;
+        background: color-mix(in srgb, var(--link) 7%, var(--paper));
+        border-radius: 16px;
+        margin-bottom: 1rem;
       }
     </style>
   </head>
   <body>
+    <a href="/"
+      ><svg
+        aria-hidden="true"
+        width="16"
+        height="16"
+        style="vertical-align: middle"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="M20 12H4M11 5l-7 7 7 7" />
+      </svg>
+      DRIVER GUESS</a
+    >
     <h1>数据来源与使用说明</h1>
     <aside>
       独立、非商业的历史车手猜谜项目。本说明不授予 Formula 1 商标权，也不代表任何来源对本站的背书。
     </aside>
+    <nav aria-label="说明目录">
+      <a href="#data">数据来源</a><a href="#terms">数据许可</a><a href="#archive">历史材料</a
+      ><a href="#names">中文译名</a><a href="#software">图形与软件</a>
+    </nav>
     <h2>独立、非商业项目</h2>
     <p>
       本站由独立爱好者制作，用于历史车手猜谜体验，当前用途为非商业。项目与 Formula
       1、FIA、车队或车手无关联，未获得其背书。相关名称及商标属于各权利人。用途或商业模式变化前须重新审核适用条件。
     </p>
-    <h2>Jolpica / Ergast</h2>
+    <h2 id="data">Jolpica / Ergast</h2>
     <p>
       F1、FORMULA ONE、FORMULA 1、FIA FORMULA ONE WORLD CHAMPIONSHIP、GRAND PRIX
       及相关标记的商标权属于 Formula One Licensing B.V.；本站没有因此取得其品牌授权。
@@ -54,7 +117,7 @@
     <p>
       处理包括分页导入、正式起步资格判定、身份关联、统计及车队效力阶段派生。适用的改编数据须遵守非商业、署名与相同方式共享条件；不把其他来源改写为该许可证。
     </p>
-    <h2>改编数据的许可与范围</h2>
+    <h2 id="terms">改编数据的许可与范围</h2>
     <p>
       在本项目有权许可的范围内，基于 Jolpica
       数据形成的改编数据及本项目在该混合数据中的自有改编贡献，按
@@ -99,7 +162,7 @@
       许可；上述混合数据改编声明不取消或替换其底层许可。分享相关改编时应同时保留 F1DB contributors
       署名、原许可、固定版本来源与修改说明。
     </p>
-    <h2>历史补充材料与版本</h2>
+    <h2 id="archive">历史补充材料与版本</h2>
     <p>
       第 17 至 21 站的授予杆位事实参考英语维基百科贡献者整理的
       <a href="https://en.wikipedia.org/wiki/Special:PermanentLink/1383705927">新加坡</a>、
@@ -119,7 +182,7 @@
       官方和历史档案的事实核验链接不等于网页、图像、整库或 PDF
       的再分发授权。尚未完成范围审核的原始及混合材料不进入公开文件包。游戏按固定数据版本恢复，不在前端推断缺失统计或提前公开隐藏答案。
     </p>
-    <h2>中文译名</h2>
+    <h2 id="names">中文译名</h2>
     <p>
       中文展示与历史统计分开维护，使用可追溯的 Wikidata CC0 标签及赛事资料中的姓名事实。
       社区译名不代表官方认证；不同地区译法可作为搜索别名，未核实译名时保留英文。 详见<a
@@ -127,7 +190,7 @@
         >译名来源与使用说明</a
       >。
     </p>
-    <h2>图形与软件</h2>
+    <h2 id="software">图形与软件</h2>
     <p>
       国旗资源署名 Panayiotis Lipiridis（2013），保留<a href="/flags/LICENSE.txt">完整 MIT 许可</a
       >。第三方软件的版权人与完整许可见<a href="/THIRD_PARTY_NOTICES.txt">第三方软件通知</a

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../common/RaceIcon.vue'
 import { computed, ref } from 'vue'
 import type {
   AttributeResult,
@@ -92,6 +93,20 @@ const teams = computed(() =>
         :timeline="hasTimeline"
         @opened="loadTimeline"
       >
+        <template #summary
+          ><span v-if="teams.length" class="team-summary"
+            ><span aria-hidden="true">{{ teams[0]?.split('（')[0] }}</span>
+            <span v-if="teams.length > 1" class="team-second" aria-hidden="true">{{
+              teams[1]?.split('（')[0]
+            }}</span>
+            <b class="team-extra" v-if="teams.length > 2" aria-hidden="true"
+              >+{{ teams.length - 2 }}</b
+            >
+            <b class="team-mobile" v-if="teams.length > 1" aria-hidden="true"
+              >+{{ teams.length - 1 }}</b
+            ></span
+          ><span v-else>{{ text }}</span></template
+        >
         <template #timeline><CareerTimeline v-if="timeline" :stages="timeline.stages" /></template>
       </AttributeDetails>
       <AttributeDetails
@@ -110,8 +125,8 @@ const teams = computed(() =>
           v-if="result.direction"
           class="direction"
           :aria-label="result.direction === 'higher' ? '答案数值更大' : '答案数值更小'"
-          >{{ result.direction === 'higher' ? '↑' : '↓' }}</span
-        ></strong
+          ><RaceIcon :name="result.direction === 'higher' ? 'up' : 'down'" /></span
+        ><RaceIcon v-else-if="result.feedback === 'correct'" name="check" /></strong
       ><small v-if="result.feedback === 'unavailable'">数据未知</small>
     </div>
   </td>

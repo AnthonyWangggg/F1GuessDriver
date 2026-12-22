@@ -123,11 +123,14 @@ function submit() {
     <p v-else-if="!identitySession?.enabled" class="notice">账号功能暂未开放。</p>
     <section v-else-if="account">
       <h1>账号管理</h1>
+      <nav class="race-switch" aria-label="账号设置">
+        <a href="#identity">用户名</a><a href="#password">密码</a><a href="#recovery">恢复码</a>
+      </nav>
       <p>
         {{ account.username }}<span v-if="account.email"> · {{ account.email }}</span>
       </p>
       <form @submit.prevent="action('/account/username', { username: renameName }, 'PATCH')">
-        <h2>修改用户名</h2>
+        <h2 id="identity">修改用户名</h2>
         <label
           >新用户名（3–32 位字母、数字或下划线）
           <input v-model="renameName" required maxlength="32" autocomplete="off" />
@@ -168,7 +171,7 @@ function submit() {
           )
         "
       >
-        <h2>修改密码</h2>
+        <h2 id="password">修改密码</h2>
         <label
           >当前密码<input
             v-model="currentPassword"
@@ -194,7 +197,7 @@ function submit() {
       <form
         @submit.prevent="action('/account/recovery/rotate', { currentPassword: rotationPassword })"
       >
-        <h2>账号安全 · 备用恢复码</h2>
+        <h2 id="recovery">账号安全 · 备用恢复码</h2>
         <p>
           当无法通过常规方式登录时，备用恢复码可能帮助你恢复账号。请妥善保管，不要分享给其他人。
         </p>
@@ -230,8 +233,14 @@ function submit() {
                 : '登录'
         }}
       </h1>
-      <nav class="account-tabs" aria-label="账号操作">
-        <button v-for="m in accountModes" :key="m" class="button secondary" @click="selectMode(m)">
+      <nav class="account-tabs race-switch" aria-label="账号操作">
+        <button
+          v-for="m in accountModes"
+          :aria-pressed="mode === m"
+          :key="m"
+          class="button"
+          @click="selectMode(m)"
+        >
           {{
             m === 'login'
               ? '登录'
@@ -286,7 +295,7 @@ function submit() {
             required
             maxlength="128"
             autocomplete="new-password" /></label
-        ><button class="button" :disabled="busy">{{ busy ? '处理中…' : '提交' }}</button>
+        ><button class="button primary" :disabled="busy">{{ busy ? '处理中…' : '提交' }}</button>
       </form>
     </section>
   </main>
@@ -296,12 +305,6 @@ function submit() {
 .account-main {
   max-width: 760px;
   padding-block: 36px 60px;
-}
-.account-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  margin-block: 24px;
 }
 form {
   display: grid;

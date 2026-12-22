@@ -9,6 +9,19 @@ const year = ref(Number(props.today.slice(0, 4))),
   loading = ref(false),
   error = ref(''),
   selected = ref('')
+const scroller = ref<HTMLElement>()
+watch(
+  scroller,
+  (viewport) => {
+    const today = viewport?.querySelector<HTMLElement>('[aria-current="date"]')
+    if (!viewport || !today || viewport.scrollWidth <= viewport.clientWidth) return
+    viewport.scrollLeft =
+      today.getBoundingClientRect().left -
+      viewport.getBoundingClientRect().left -
+      viewport.clientWidth * 0.7
+  },
+  { flush: 'post' },
+)
 const panel = ref<HTMLElement>(),
   tooltipId = useId(),
   tooltipPosition = ref({ left: '0px', top: '0px' })
@@ -36,6 +49,8 @@ let generation = 0
 const calendar = computed(() =>
   pointsCalendar(year.value, data.value?.today ?? props.today, data.value?.days ?? []),
 )
+const scoringDays = computed(() => calendar.value.filter((day) => !day.future && day.delta > 0))
+const bestDay = computed(() => Math.max(0, ...scoringDays.value.map((day) => day.delta)))
 const months = computed(() => calendar.value.filter((day) => day.monthStart))
 const years = computed(() =>
   [...new Set([Number(props.today.slice(0, 4)), ...(data.value?.years ?? []), year.value])].sort(
@@ -95,10 +110,19 @@ onBeforeUnmount(() => generation++)
     <p v-if="loading" role="status">正在读取年度积分…</p>
     <div v-else-if="error" role="alert">{{ error }} <button @click="load">重试</button></div>
     <template v-else-if="data">
-      <p class="activity-total">
-        {{ year }} 年净积分 <strong>{{ data.total > 0 ? '+' : '' }}{{ data.total }}</strong> 分
-      </p>
+      <div class="activity-summary">
+        <p class="activity-total">
+          {{ year }} 年净积分 <strong>{{ data.total > 0 ? '+' : '' }}{{ data.total }}</strong> 分
+        </p>
+        <p>
+          得分天数 <strong>{{ scoringDays.length }}</strong> 天
+        </p>
+        <p>
+          最高得分 <strong>{{ bestDay ? '+' + bestDay : 0 }}</strong> 分
+        </p>
+      </div>
       <div
+        ref="scroller"
         class="activity-scroll"
         tabindex="0"
         aria-label="全年积分日历，可横向滚动"
@@ -123,6 +147,7 @@ onBeforeUnmount(() => generation++)
               :key="day.date"
               class="activity-cell"
               :data-tone="day.tone"
+              :aria-current="day.date === data.today ? 'date' : undefined"
               :style="{ gridColumn: day.week, gridRow: day.weekday }"
               :aria-label="description(day)"
               :title="description(day)"
@@ -168,13 +193,13 @@ onBeforeUnmount(() => generation++)
 }
 .activity-heading {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
 .activity-heading h2 {
-  margin-bottom: 8px;
+  margin: 0;
 }
 .activity-heading p {
   font-size: 13px;
@@ -186,12 +211,33 @@ onBeforeUnmount(() => generation++)
   gap: 8px;
   white-space: nowrap;
 }
-.activity-total {
-  margin-block: 20px 12px;
+
+.activity-summary {
+  display: flex;
+  gap: clamp(18px, 5vw, 68px);
+  margin: 14px 0 22px;
+  padding: 15px 0;
+  border-block: var(--stroke-control);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.activity-summary p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-ink);
+}
+.activity-summary strong {
+  font-size: 22px;
+  font-weight: 800;
+  display: inline-block;
+  margin: 0 3px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .activity-total strong {
-  font-size: 24px;
+  color: var(--green-ink);
 }
+
 .activity-scroll {
   overflow-x: auto;
   container-type: inline-size;
@@ -234,8 +280,8 @@ onBeforeUnmount(() => generation++)
   height: var(--cell, 16px);
   min-height: 0;
   padding: 0;
-  border: 1px solid var(--calendar-border);
-  border-radius: 3px;
+  border: 0;
+  border-radius: 5px;
   background: var(--calendar-zero);
   box-shadow: none;
   cursor: pointer;
@@ -264,12 +310,12 @@ onBeforeUnmount(() => generation++)
     var(--calendar-stripe) 2px,
     var(--calendar-stripe) 3px
   );
-  border-style: dashed;
+  border: 1px dashed var(--line);
 }
 .activity-cell:hover,
 .activity-cell:focus-visible,
 .activity-cell:active {
-  outline: 2px solid var(--edge);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .activity-detail {
@@ -281,7 +327,7 @@ onBeforeUnmount(() => generation++)
   border-radius: var(--radius-control);
   background: var(--tooltip-bg);
   color: var(--tooltip-ink);
-  box-shadow: 2px 2px 0 var(--line);
+  box-shadow: var(--shadow-card);
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
@@ -309,6 +355,42 @@ onBeforeUnmount(() => generation++)
   .activity-calendar {
     --cell: 22px;
     --gap: 5px;
+  }
+}
+
+.activity-cell[aria-current='date'] {
+  outline: 2px solid var(--red-ink);
+  outline-offset: 1px;
+}
+.activity-months,
+.activity-weekdays,
+.activity-legend {
+  color: var(--muted-ink);
+  font-weight: 600;
+}
+.activity-legend {
+  margin-top: 10px;
+  gap: 8px 14px;
+}
+.activity-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+@media (max-width: 600px) {
+  .activity-summary {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .activity-summary strong {
+    margin: 0;
+    font-size: 18px;
+  }
+  .activity-summary p {
+    font-size: 11px;
+  }
+  .activity-summary .activity-total {
+    width: 100%;
   }
 }
 </style>

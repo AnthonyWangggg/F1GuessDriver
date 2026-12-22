@@ -81,6 +81,10 @@ async function render(path: string) {
         DriverSearch: true,
         GuessTable: true,
         ConfirmGameDialog: true,
+        RaceDialog: {
+          props: ['open'],
+          template: '<div v-if="open" role="dialog"><slot/><slot name="actions"/></div>',
+        },
       },
     },
   })
@@ -108,15 +112,70 @@ it('restores final candidates, waits for explicit submission and shows assisted 
     },
   })
   const { wrapper } = await render('/quick/' + game.id)
-  const buttons = wrapper.findAll('.quick-tools [aria-live] button')
+  const dialog = wrapper.get<HTMLDialogElement>('.final-dialog')
+  dialog.element.showModal = vi.fn()
+  dialog.element.close = vi.fn()
+  vi.mocked(modesApi.catalog).mockResolvedValueOnce([])
+  await wrapper.get('.last-lap').trigger('click')
+  expect(dialog.element.showModal).toHaveBeenCalledOnce()
+  const buttons = dialog.findAll('.shortlist button')
   expect(buttons).toHaveLength(5)
+  const confirm = dialog.get<HTMLButtonElement>('.primary')
+  expect(confirm.element.disabled).toBe(true)
   await buttons[0]!.trigger('click')
+  expect(confirm.element.disabled).toBe(false)
   expect(modesApi.quickGuess).not.toHaveBeenCalled()
-  await wrapper.get('form').trigger('submit')
+  await confirm.trigger('click')
   await flushPromises()
+  expect(modesApi.quickGuess).toHaveBeenCalledWith(
+    game.id,
+    expect.objectContaining({ driverId: assist.finalists[0]!.id }),
+  )
   expect(wrapper.text()).toContain('绝地翻盘')
-  expect(wrapper.text()).toContain('已使用最后一圈')
+  expect(wrapper.get('.race-stats').text()).toContain('最后一圈已使用')
   expect(wrapper.find('.quick-tools').exists()).toBe(false)
+})
+it('fills only known hints and preserves unrelated manual criteria, including zero wins', async () => {
+  const game = fixtureGame()
+  vi.mocked(modesApi.quick).mockResolvedValueOnce({
+    contract: 'quick-v2',
+    revision: 3,
+    game,
+    assist: {
+      hints: [
+        { kind: 'decade', value: '1970' },
+        { kind: 'initial', value: 'H' },
+        { kind: 'team', value: 'team' },
+      ],
+    },
+  })
+  const row = { driver, country: 'GBR', teams: ['team', 'other'], year: 1979, starts: 12, wins: 0 }
+  vi.mocked(modesApi.catalog).mockResolvedValueOnce([
+    row,
+    { ...row, year: 1980 },
+    { ...row, wins: 1 },
+    { ...row, driver: { ...driver, familyName: 'Smith' } },
+  ])
+  const { wrapper } = await render('/quick/' + game.id)
+  const drawer = wrapper.get<HTMLDialogElement>('.filter-drawer')
+  drawer.element.showModal = vi.fn()
+  drawer.element.close = vi.fn()
+  await wrapper.get('.quick-tools .tools button').trigger('click')
+  await flushPromises()
+  await drawer.findAll('input')[4]!.setValue('0')
+  await drawer.get('.text-link').trigger('click')
+  expect(drawer.findAll('input').map((i) => i.element.value)).toEqual([
+    '1970',
+    '1979',
+    '',
+    '',
+    '0',
+    'H',
+  ])
+  expect(drawer.findAll('.results button')).toHaveLength(1)
+  await drawer.get('.results button').trigger('click')
+  expect(wrapper.findComponent(DriverSearch).props('modelValue')).toEqual(driver)
+  expect(modesApi.quickGuess).not.toHaveBeenCalled()
 })
 it('keeps the exact request key after an unknown outcome and locks changing the driver until synchronized', async () => {
   vi.mocked(modesApi.quickGuess)

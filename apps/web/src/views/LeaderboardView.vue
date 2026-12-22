@@ -44,7 +44,7 @@ onBeforeUnmount(() => generation++)
 </script>
 <template>
   <AppHeader />
-  <main id="main-content" class="shell points-page">
+  <main id="main-content" class="shell points-page standings">
     <header class="page-heading">
       <div>
         <p class="eyebrow">THE CHAMPIONSHIP TABLE</p>
@@ -79,6 +79,15 @@ onBeforeUnmount(() => generation++)
           }}
         </p>
         <p v-if="kind === 'daily'">历史日榜可能因跨日完成的挑战而更新。</p>
+        <ol v-if="page === 1 && data.rows.length" class="leaders" aria-label="榜首车手">
+          <li v-for="row in data.rows.slice(0, 3)" :key="row.principalId">
+            <RouterLink :to="'/profiles/' + row.principalId"
+              ><span class="eyebrow">P{{ row.rank }}</span
+              ><b>{{ row.displayName }}</b
+              ><strong>{{ row.score }} <small>分</small></strong></RouterLink
+            >
+          </li>
+        </ol>
         <div class="points-table">
           <table>
             <caption>

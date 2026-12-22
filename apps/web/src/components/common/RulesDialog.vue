@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from './RaceIcon.vue'
 import book from '../../assets/lucide/book-open.svg'
 import calendar from '../../assets/lucide/calendar-days.svg'
 import zap from '../../assets/lucide/zap.svg'
@@ -19,15 +20,17 @@ defineEmits<{ dismiss: [] }>()
           输入中文或英文姓名，选择车手后提交。猜中同一位车手即获胜。每日挑战和 BO3 每局最多猜
           <strong>8 次</strong>。
         </p>
-        <p>
+        <p class="legend-row">
           <span class="rules-feedback"
             ><i class="swatch correct" aria-hidden="true" />绿色表示匹配</span
-          >，<span class="rules-feedback"
+          ><span class="rules-feedback"
             ><i class="swatch partial" aria-hidden="true" />黄色表示部分匹配</span
-          >，<span class="rules-feedback"
+          ><span class="rules-feedback"
             ><i class="swatch wrong" aria-hidden="true" />灰色表示不匹配</span
-          >。↑ 表示答案数值更大，↓ 表示更小。国籍、生涯车队和数字属性共同帮助你缩小范围。
+          ><span class="arrows"><RaceIcon name="up" />答案数值更大</span
+          ><span class="arrows"><RaceIcon name="down" />答案数值更小</span>
         </p>
+        <p>国籍、生涯车队和数字属性共同帮助你缩小范围。</p>
         <p>
           新手、普通、历史困难提供不同的答案范围，均可搜索历史车手。刷新页面可恢复当前浏览器身份的游戏。
         </p>
@@ -89,87 +92,79 @@ defineEmits<{ dismiss: [] }>()
 <style scoped>
 .rules-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .rules-section {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr);
+  gap: 8px 18px;
   padding: 20px;
-  border: 2px solid var(--edge);
-  border-radius: 12px;
-  background: var(--surface-blue, #eef5fc);
-  box-shadow: 2px 2px 0 var(--shadow-color);
-}
-.rules-section:first-child,
-.rules-section:nth-child(4),
-.rules-section:last-child {
-  grid-column: 1 / -1;
-}
-.rules-section:first-child {
-  background: var(--surface, #fff);
-}
-.rules-section:nth-child(2) {
-  background: var(--surface-blue);
-}
-.rules-section:nth-child(3) {
-  background: var(--surface-gold);
-}
-.rules-section:nth-child(4) {
-  background: var(--surface-red);
-}
-.rules-section:last-child {
-  background: var(--rules-score-surface);
-}
-.rules-feedback {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-.rules-feedback .swatch {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  border: 1px solid var(--edge);
-}
-.rules-section strong {
-  color: var(--ink);
-  font-weight: 800;
+  margin: 0;
+  border: 0;
+  background: var(--surface-muted);
+  border-radius: 17px;
 }
 .rules-section h3 {
   display: flex;
-  gap: 12px;
   align-items: center;
-  margin: 0 0 14px;
-  font-size: 17px;
-  line-height: 1.4;
+  gap: 9px;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 16px;
+  align-self: start;
 }
 .rules-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
   background: var(--surface);
-  border: 2px solid var(--edge);
-  border-radius: 9px;
+  border-radius: 11px;
+  flex: none;
 }
 .rules-icon img {
+  width: 19px;
   filter: var(--icon-filter);
 }
 .rules-section p {
+  grid-column: 2;
+  line-height: 1.8;
+  color: var(--muted-ink);
   font-size: 14px;
-  line-height: 1.85;
+  margin: 0;
 }
-.rules-section p + p {
-  margin-top: 12px;
+.rules-section strong {
+  color: var(--ink);
 }
-@media (max-width: 600px) {
-  .rules-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
+.rules-section:first-child {
+  background: var(--surface);
+  padding-block: 8px 16px;
+}
+.rules-feedback,
+.arrows {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.rules-feedback .swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+}
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+@media (max-width: 700px) {
   .rules-section {
-    padding: 16px;
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .rules-section p {
+    grid-column: 1;
   }
 }
 </style>

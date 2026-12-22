@@ -47,16 +47,18 @@ section {
   grid-template-columns: clamp(42px, 12vw, 68px) 1fr;
   gap: 14px;
   padding: 16px;
-  border: var(--stroke-data);
+  border: var(--stroke-control);
   border-radius: var(--radius-card);
-  background: var(--surface-gold);
+  background: var(--surface-muted);
+  align-items: center;
 }
 section + section {
   margin-top: 12px;
-  background: var(--surface-blue);
 }
 img {
   width: 100%;
+  max-width: 56px;
+  justify-self: center;
   height: auto;
 }
 h4 {
@@ -65,7 +67,9 @@ h4 {
   margin: 0;
 }
 p {
-  font-size: 15px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  line-height: 1.75;
   margin: 4px 0 0;
 }
 @media (max-width: 480px) {

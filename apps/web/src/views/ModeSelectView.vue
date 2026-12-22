@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { quickLimits } from '@f1/shared'
@@ -164,8 +165,15 @@ watch(
 </script>
 <template>
   <AppHeader />
-  <main id="main-content" class="shell points-page">
-    <RouterLink class="button secondary back-link" to="/">← 返回首页</RouterLink>
+  <main id="main-content" class="shell points-page grid-page">
+    <RouterLink class="button secondary back-link" to="/"
+      ><RaceIcon name="left" /> 返回首页</RouterLink
+    >
+    <nav class="race-switch" aria-label="切换玩法">
+      <RouterLink to="/play/daily">每日一题</RouterLink
+      ><RouterLink to="/play/quick">快速游戏</RouterLink
+      ><RouterLink to="/play/match">随机匹配</RouterLink>
+    </nav>
     <header class="page-heading">
       <div>
         <p class="eyebrow">CHOOSE YOUR GRID</p>
@@ -187,7 +195,9 @@ watch(
     </p>
     <p v-if="store.loading" role="status">正在读取模式…</p>
     <p v-if="store.error || error" role="alert">{{ error || store.error }}</p>
-    <button :disabled="busy || store.loading" @click="loadMode()">刷新模式</button>
+    <button class="text-link refresh-mode" :disabled="busy || store.loading" @click="loadMode()">
+      刷新模式
+    </button>
     <div class="difficulty-grid" role="radiogroup" aria-label="游戏难度">
       <DifficultyCard
         v-for="level in ['beginner', 'normal', 'historical'] as const"
@@ -238,7 +248,7 @@ watch(
             <span class="status-badge" data-tone="blue"
               >进行中 · {{ game.attemptsUsed }}/{{ game.maxAttempts }}</span
             >
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>
@@ -254,7 +264,7 @@ watch(
             <span class="status-badge" :data-tone="stateTones[game.status] ?? 'neutral'">{{
               game.status === 'revealed' ? '已揭晓' : (states[game.status] ?? '进行中')
             }}</span>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>
@@ -289,7 +299,7 @@ watch(
             <span class="status-badge" :data-tone="stateTones[entry.state]">{{
               states[entry.state]
             }}</span>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><RaceIcon name="right" /></span>
           </RouterLink>
         </li>
       </ul>

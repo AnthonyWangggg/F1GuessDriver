@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../components/common/RaceIcon.vue'
 import AwardPanel from '../components/AwardPanel.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
@@ -106,7 +107,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <AppHeader />
-  <main id="main-content" class="shell points-page">
+  <main id="main-content" class="shell points-page paddock">
     <header class="page-heading">
       <div>
         <p class="eyebrow">DRIVER PROFILE</p>
@@ -130,7 +131,9 @@ onBeforeUnmount(() => {
                 :data-tone="data.person.kind === 'guest' ? 'blue' : 'gold'"
                 >{{ data.person.kind === 'guest' ? '游客车迷' : '官方车迷' }}</span
               >
-              <strong v-if="wearing" class="career-title">✦ {{ wearing }}</strong>
+              <strong v-if="wearing" class="career-title"
+                ><RaceIcon name="spark" /> {{ wearing }}</strong
+              >
               <h2>{{ data.person.displayName }}</h2>
             </div>
             <RouterLink
@@ -149,8 +152,11 @@ onBeforeUnmount(() => {
           </template>
         </AwardPanel>
       </section>
-      <PointsTrend :principal-id="data.person.principalId" :today="data.today" />
-      <section v-if="own" class="race-card points-panel" aria-label="我的游戏历史">
+      <nav class="race-switch" aria-label="主页分区">
+        <a href="#activity">积分日历</a><a v-if="own" href="#history">游戏历史</a>
+      </nav>
+      <PointsTrend id="activity" :principal-id="data.person.principalId" :today="data.today" />
+      <section v-if="own" class="race-card points-panel" id="history" aria-label="我的游戏历史">
         <header class="points-heading">
           <h2>游戏历史</h2>
           <label

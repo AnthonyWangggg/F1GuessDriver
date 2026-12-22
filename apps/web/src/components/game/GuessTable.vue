@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../common/RaceIcon.vue'
 import type { GameResponse, RulesVersion } from '@f1/shared'
 import { computed } from 'vue'
 import GuessRow from './GuessRow.vue'
@@ -11,6 +12,7 @@ const props = defineProps<{
   gameId?: string | undefined
 }>()
 const headings = computed(() => [
+  '序号',
   '车手姓名',
   '国籍',
   '首次起步',
@@ -28,7 +30,9 @@ const headings = computed(() => [
       <h2 id="history-title">
         猜测记录 <span class="muted">/ {{ guesses.length.toString().padStart(2, '0') }}</span>
       </h2>
-      <span class="scroll-hint">← 左右滑动查看全部属性 →</span>
+      <span class="scroll-hint"
+        ><RaceIcon name="left" /> 左右滑动查看全部属性 <RaceIcon name="right"
+      /></span>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="猜测属性表格，可横向滚动">
       <table class="guess-table">
@@ -41,7 +45,7 @@ const headings = computed(() => [
               v-for="(heading, index) in headings"
               :key="heading"
               scope="col"
-              :class="{ 'driver-column': index === 0 }"
+              :class="{ 'attempt-column': index === 0, 'driver-column': index === 1 }"
             >
               {{ heading }}
             </th>

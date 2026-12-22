@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RaceIcon from '../common/RaceIcon.vue'
 import { ref, nextTick, useId, onBeforeUnmount, watch } from 'vue'
 const props = defineProps<{
   label: string
@@ -160,6 +161,7 @@ onBeforeUnmount(() => close(false))
   <button
     ref="trigger"
     class="attribute-details-trigger"
+    :aria-label="label"
     type="button"
     :aria-expanded="opened"
     :aria-controls="opened ? id : undefined"
@@ -167,8 +169,10 @@ onBeforeUnmount(() => close(false))
     @pointerdown="focusTrigger"
     @click="toggle"
   >
-    <span>{{ label }}</span
-    ><span class="detail-chevron" aria-hidden="true">v</span>
+    <span
+      ><slot name="summary">{{ label }}</slot></span
+    >
+    <!-- <span class="detail-chevron" aria-hidden="true">v</span> -->
   </button>
   <Teleport to="body">
     <div
@@ -199,7 +203,7 @@ onBeforeUnmount(() => close(false))
           aria-label="关闭详情"
           @click="close()"
         >
-          ×
+          <RaceIcon name="close" />
         </button>
       </header>
       <p v-if="description" role="status">{{ description }}</p>
