@@ -9,6 +9,7 @@ const props = defineProps<{
   rulesVersion?: RulesVersion | undefined
   animate: boolean
   gameId?: string | undefined
+  timelineSource?: import('../../services/api').TimelineSource | undefined
 }>()
 const columns = computed(() => attributeKeys(props.rulesVersion ?? 'v1'))
 </script>
@@ -36,6 +37,7 @@ const columns = computed(() => attributeKeys(props.rulesVersion ?? 'v1'))
       :position="position"
       :animate="animate"
       :game-id="gameId"
+      :timeline-source="timelineSource"
       :driver-id="guess.driver.id"
       :rules-version="rulesVersion"
     />

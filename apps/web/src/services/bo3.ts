@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  bo3CountsSchema,
   bo3CapabilitiesSchema,
   bo3StateSchema,
   bo3SeriesSchema,
@@ -18,6 +19,7 @@ async function write<T>(path: string, body: object, schema: z.ZodType<T>, method
   })
 }
 export const bo3Api = {
+  counts: () => request(root + 'queue-counts', bo3CountsSchema),
   capabilities: () => request(root + 'capabilities', bo3CapabilitiesSchema),
   state: () => request(root + 'state', bo3StateSchema),
   series: (id: string) => request(root + 'series/' + encodeURIComponent(id), bo3SeriesSchema),

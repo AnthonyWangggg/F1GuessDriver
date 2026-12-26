@@ -4,6 +4,8 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   quickLimits,
+  driverIdSchema,
+  timelineResponseSchema,
   assistRequestSchema,
   quickCreateSchema,
   quickReplaceSchema,
@@ -316,6 +318,18 @@ export function registerModes(
   app.get('/api/v3/daily/entries/:id', (request) => {
     parseRequest(empty, request.query)
     return run(request, 'daily', false, (tx, who) => service!.dailyGet(tx, who, id(request)))
+  })
+  app.get('/api/v3/daily/entries/:id/timeline', async (request, reply) => {
+    const { driverId } = parseRequest(
+      z.object({ driverId: driverIdSchema }).strict(),
+      request.query,
+    )
+    reply.header('Cache-Control', 'private, no-store')
+    return timelineResponseSchema.parse(
+      await run(request, 'daily', false, (tx, who) =>
+        service!.dailyTimeline(tx, who, id(request), driverId),
+      ),
+    )
   })
   app.get('/api/v3/daily/entries/:id/answer-profile', (request, reply) => {
     parseRequest(empty, request.query)

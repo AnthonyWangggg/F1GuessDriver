@@ -22,6 +22,7 @@ import { registerAchievements } from './achievements/http.js'
 import { registerModes } from './modes/http.js'
 import type { ModeClock } from './modes/service.js'
 import { Bo3Service } from './bo3/service.js'
+import { registerRooms } from './rooms/http.js'
 import { registerBo3 } from './bo3/http.js'
 import {
   AUTHORIZATION_COMPATIBILITY,
@@ -190,6 +191,8 @@ export function buildApp({
           chooseIndex,
         )
       : undefined)
+  if (database && identityEncryptionKey && modesEntryEnabled && bo3Enabled && !upgradeMaintenance)
+    registerRooms(app, database, identityEncryptionKey, allowedOrigins, datasetVersion)
   const bo3Available = registerBo3(
     app,
     database,

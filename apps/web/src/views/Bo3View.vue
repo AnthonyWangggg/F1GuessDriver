@@ -436,6 +436,9 @@ onBeforeUnmount(() => {
             </button>
           </form>
           <GuessTable
+            :key="round.id"
+            :game-id="round.id"
+            :timeline-source="{ seriesId: series.id }"
             :guesses="round.self.guesses"
             :constructors="constructors"
             rules-version="v3"

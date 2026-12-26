@@ -7,7 +7,7 @@ import type { Bo3State, Difficulty } from '@f1/shared'
 import AppHeader from '../components/layout/AppHeader.vue'
 import AppFooter from '../components/layout/AppFooter.vue'
 import { useModesStore } from '../stores/modes'
-import { modesApi } from '../services/modes'
+import { modesApi, modeSession } from '../services/modes'
 import { ApiError } from '../services/api'
 import { modeLabels } from '../services/display'
 import ConfirmGameDialog from '../components/game/ConfirmGameDialog.vue'
@@ -28,14 +28,19 @@ const store = useModesStore(),
   confirm = ref(false),
   pending = ref<{ signature: string; key: string }>()
 const recovery = ref<Bo3State>()
+const matchReady = ref(false)
 let loadGeneration = 0
 async function loadMode() {
   const current = ++loadGeneration
+  matchReady.value = false
   recovery.value = undefined
   const selectedMode = mode.value
   await store.load(selectedMode)
   if (current !== loadGeneration || selectedMode !== 'match' || !enabled.value) return
   try {
+    await modeSession()
+    if (current !== loadGeneration) return
+    matchReady.value = true
     const result = await bo3Api.state()
     if (current === loadGeneration) recovery.value = result
   } catch {
@@ -78,6 +83,32 @@ const enabled = computed(() =>
     : mode.value === 'daily'
       ? store.capabilities?.daily
       : store.capabilities?.matching,
+)
+const queueCounts = ref<Record<Difficulty, number>>()
+watch(
+  () => mode.value === 'match' && enabled.value && matchReady.value,
+  (active, _, cleanup) => {
+    queueCounts.value = undefined
+    if (!active) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    async function poll() {
+      try {
+        const counts = await bo3Api.counts()
+        if (!stopped) queueCounts.value = counts
+      } catch {
+        if (!stopped) queueCounts.value = undefined
+      } finally {
+        if (!stopped) timer = setTimeout(poll, 5000)
+      }
+    }
+    cleanup(() => {
+      stopped = true
+      clearTimeout(timer)
+    })
+    void poll()
+  },
+  { immediate: true },
 )
 const target = computed(
   () => store.active?.games.find((g) => g.modeContract === 'quick-v2') ?? store.active?.games[0],
@@ -218,6 +249,7 @@ watch(
         :state="mode === 'daily' ? (states[dailyStates.get(level) ?? ''] ?? '未开放') : undefined"
         :state-tone="mode === 'daily' ? stateTones[dailyStates.get(level) ?? ''] : undefined"
         :action="actionLabel"
+        :queued="mode === 'match' && enabled ? (queueCounts?.[level] ?? null) : undefined"
         @select="difficulty = $event"
         @start="startLevel"
       />

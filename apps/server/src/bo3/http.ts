@@ -4,6 +4,9 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   bo3QueueSchema,
+  bo3CountsSchema,
+  driverIdSchema,
+  timelineResponseSchema,
   bo3OperationSchema,
   bo3RoundOperationSchema,
   bo3GuessSchema,
@@ -94,6 +97,26 @@ export function registerBo3(
   }
   const id = (request: FastifyRequest) =>
     parseRequest(z.object({ id: z.uuid() }).strict(), request.params).id
+  app.get('/api/v3/bo3/queue-counts', async (request, reply) => {
+    parseRequest(empty, request.query)
+    reply.header('Cache-Control', 'private, no-store')
+    if (!enabled) throw new ApiError(503, 'BO3_UNAVAILABLE', 'BO3 unavailable')
+    return bo3CountsSchema.parse(await run(request, false, (tx) => service!.queueCounts(tx)))
+  })
+  app.get('/api/v3/bo3/series/:id/rounds/:roundId/timeline', async (request, reply) => {
+    const { id, roundId } = parseRequest(
+      z.object({ id: z.uuid(), roundId: z.uuid() }).strict(),
+      request.params,
+    )
+    const { driverId } = parseRequest(
+      z.object({ driverId: driverIdSchema }).strict(),
+      request.query,
+    )
+    reply.header('Cache-Control', 'private, no-store')
+    return timelineResponseSchema.parse(
+      await run(request, false, (tx, p) => service!.guessedTimeline(tx, p, id, roundId, driverId)),
+    )
+  })
   app.get('/api/v3/bo3/state', (request) => {
     parseRequest(empty, request.query)
     return run(request, false, (tx, p) => service!.state(tx, p))

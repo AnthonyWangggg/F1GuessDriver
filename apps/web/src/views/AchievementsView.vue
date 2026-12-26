@@ -8,7 +8,7 @@ import AwardPanel from '../components/AwardPanel.vue'
   <AppHeader />
   <main class="shell points-page" id="main-content">
     <RouterLink class="button secondary back-link" to="/profile"
-      ><RaceIcon name="left" /> 返回我的主页</RouterLink
+      ><RaceIcon name="left" /> 返回我的驾照</RouterLink
     >
     <header class="page-heading">
       <div>

@@ -219,7 +219,7 @@ try {
       await page.goto(origin + path)
       await expect(
         page.getByRole('heading', {
-          name: path === '/profile' ? '我的主页' : '积分排行榜',
+          name: path === '/profile' ? '我的驾照' : '积分排行榜',
           exact: true,
         }),
       ).toBeVisible()

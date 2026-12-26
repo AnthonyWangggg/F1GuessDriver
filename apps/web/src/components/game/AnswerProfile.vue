@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TeamName from './TeamName.vue'
 import { computed, useId, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import type { AnswerProfile } from '@f1/shared'
 import NationalityDisplay from './NationalityDisplay.vue'
@@ -98,12 +99,9 @@ const metrics = computed(() =>
           <p v-if="!profile.constructors.length" class="profile-notice">暂无可用车队数据。</p>
           <ul v-else class="legacy-constructors">
             <li v-for="constructor in profile.constructors" :key="constructor.id">
-              <span :title="constructorName(constructor.id, constructor.name)">{{
-                constructorName(constructor.id, constructor.name)
-              }}</span>
-            </li>
-          </ul></template
-        >
+              <TeamName :label="constructorName(constructor.id, constructor.name)" />
+            </li></ul
+        ></template>
       </details>
       <!-- <p class="dataset-note">
         截至 {{ profile.statsAsOf }} · {{ profile.rulesVersion }} · {{ profile.datasetVersion }}

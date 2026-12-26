@@ -13,6 +13,7 @@ const props = defineProps<{
   stateTone?: string | undefined
   action: string
   description?: string | undefined
+  queued?: number | null | undefined
   limit: string
 }>()
 defineEmits<{ select: [level: Difficulty]; start: [level: Difficulty] }>()
@@ -41,6 +42,10 @@ const id = useId()
         <dt>本局限制</dt>
         <dd>{{ limit }}</dd>
       </div>
+      <div v-if="queued !== undefined" class="queue-count">
+        <dt>正在匹配</dt>
+        <dd>{{ queued === null ? '—' : queued + ' 人' }}</dd>
+      </div>
     </dl>
     <span class="status-badge" :data-tone="stateTone ?? (available ? 'success' : 'warning')">{{
       state ?? (available ? '已开放' : '暂未开放')
@@ -57,3 +62,14 @@ const id = useId()
     </button>
   </article>
 </template>
+<style scoped>
+.queue-count {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.queue-count dd {
+  color: var(--red-ink);
+}
+</style>

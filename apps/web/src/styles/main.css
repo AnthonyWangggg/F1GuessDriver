@@ -677,6 +677,9 @@ small {
   margin: 0;
   list-style: none;
 }
+.suggestions li + li {
+  margin-top: 5px;
+}
 .suggestions li {
   display: flex;
   justify-content: space-between;
@@ -944,13 +947,16 @@ small {
   font-size: 15px;
 }
 .popover-close {
-  width: 40px;
-  height: 40px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
   background: var(--surface-muted);
   color: var(--f1-black);
-  font-size: 24px;
-  border-radius: 4px;
+  font-size: 16px;
+  border-radius: 8px;
 }
 .attribute-popover ul {
   list-style: none;
@@ -1769,8 +1775,13 @@ small {
     overscroll-behavior-x: contain;
     padding-bottom: 12px;
   }
-  .timeline-responsive::-webkit-scrollbar {
-    display: none;
+  .timeline-responsive {
+    cursor: grab;
+    user-select: none;
+    scrollbar-width: thin;
+  }
+  .timeline-responsive:active {
+    cursor: grabbing;
   }
   .timeline-responsive .career-timeline {
     display: flex;

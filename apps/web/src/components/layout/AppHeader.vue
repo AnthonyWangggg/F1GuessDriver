@@ -66,33 +66,10 @@ onBeforeUnmount(() => {
     >
       <div class="brand-group">
         <RouterLink class="brand" to="/" aria-label="Driver Guess 首页"
-          ><svg
-            class="brand-emblem"
-            viewBox="0 0 42 42"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M18 9h6l3 19H15z"
-              fill="var(--racing-red)"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M13 7h16M11 33h20M18 27h6"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-            />
-            <path
-              d="M11 13v7m20-7v7M10 26v7m22-7v7"
-              stroke="currentColor"
-              stroke-width="5"
-              stroke-linecap="round"
-            /></svg
-          ><span class="brand-title">Driver Guess</span></RouterLink
+          ><img class="brand-emblem" :src="'/helmet.png'" alt="" aria-hidden="true" /><span
+            class="brand-title"
+            >Driver Guess</span
+          ></RouterLink
         >
         <a
           class="bilibili-link"

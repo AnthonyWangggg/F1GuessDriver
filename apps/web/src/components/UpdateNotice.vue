@@ -12,7 +12,7 @@ const emit = defineEmits<{ dismiss: [] }>()
   >
     <h3>奖杯室开放，车手图鉴上线</h3>
     <section>
-      <img src="/badges/C01.svg" width="68" height="76" alt="" />
+      <img :src="'/badges/C01.png'" width="68" height="76" alt="" />
       <div>
         <h4>生涯成就</h4>
         <p>
@@ -23,7 +23,7 @@ const emit = defineEmits<{ dismiss: [] }>()
       </div>
     </section>
     <section>
-      <img src="/badges/H01.svg" width="68" height="76" alt="" />
+      <img :src="'/badges/H01.png'" width="68" height="76" alt="" />
       <div>
         <h4>车手图鉴</h4>
         <p>每猜中一位新车手，图鉴就会收录这位车手。中英文姓名、首秀年份和收录进度，随时可查。</p>

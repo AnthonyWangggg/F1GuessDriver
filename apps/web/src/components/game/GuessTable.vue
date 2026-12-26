@@ -10,6 +10,7 @@ const props = defineProps<{
   revealAttempt: number
   ended?: boolean
   gameId?: string | undefined
+  timelineSource?: import('../../services/api').TimelineSource | undefined
 }>()
 const headings = computed(() => [
   '序号',
@@ -60,6 +61,7 @@ const headings = computed(() => [
             :constructors="constructors"
             :animate="guess.attemptNumber === revealAttempt"
             :game-id="gameId"
+            :timeline-source="timelineSource"
           />
         </tbody>
       </table>

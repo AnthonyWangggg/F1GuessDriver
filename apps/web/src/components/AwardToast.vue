@@ -41,7 +41,7 @@ onBeforeUnmount(() => clearTimeout(timeout))
       role="status"
       aria-live="polite"
     >
-      <img :src="'/badges/' + (award?.id ?? 'H01') + '.svg'" alt="" />
+      <img :src="'/badges/' + (award?.id ?? 'H01') + '.png'" alt="" />
       <div>
         <template v-if="award">
           <small>成就解锁 · +{{ award.ap }} AP</small>

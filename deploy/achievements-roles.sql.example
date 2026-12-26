@@ -1,3 +1,5 @@
 GRANT SELECT ON achievement_indy TO f1_app;
 GRANT SELECT, INSERT, UPDATE(seen) ON achievement_unlocks, driver_collection TO f1_app;
 GRANT SELECT, INSERT, DELETE ON achievement_showcase TO f1_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON custom_rooms, room_templates TO f1_app;
+GRANT SELECT, INSERT ON room_collections TO f1_app;

@@ -125,7 +125,7 @@ async function save(next: string[], title: string | null) {
         </div>
         <div v-if="display?.length" class="medals">
           <figure v-for="a in display" :key="a.id">
-            <img :src="'/badges/' + a.id + '.svg'" alt="" />
+            <img :src="'/badges/' + a.id + '.png'" alt="" />
             <figcaption>{{ a.name }}</figcaption>
           </figure>
         </div>
@@ -191,7 +191,7 @@ async function save(next: string[], title: string | null) {
       <article v-for="a in shown" :key="a.id" :class="{ locked: !a.earned }">
         <small>{{ a.tier }} · {{ a.ap }} AP</small>
         <img
-          :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.svg'"
+          :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.png'"
           alt=""
         />
         <h3>{{ a.name }}</h3>

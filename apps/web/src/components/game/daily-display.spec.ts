@@ -27,8 +27,8 @@ it.each(['v1', 'v2', 'v3'] as const)(
       attachTo: document.body,
     })
     await wrapper.get('button').trigger('click')
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('McLaren（迈凯伦）')
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Mercedes（梅赛德斯）')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('McLaren迈凯伦')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Mercedes梅赛德斯')
     expect(request).not.toHaveBeenCalled()
     wrapper.unmount()
   },
@@ -64,8 +64,8 @@ it.each(['failed', 'empty', 'loaded'] as const)(
     })
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    expect(request).toHaveBeenCalledWith(profile.gameId, driver.id)
-    expect(document.querySelector('[role=dialog]')?.textContent).toContain('McLaren（迈凯伦）')
+    expect(request).toHaveBeenCalledWith(profile.gameId, driver.id, undefined)
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('McLaren迈凯伦')
     expect(!!document.querySelector('.career-timeline')).toBe(state === 'loaded')
     if (state === 'failed')
       expect(document.querySelector('[role=dialog]')?.textContent).toContain('暂时无法加载')
@@ -97,7 +97,7 @@ it('falls back from an empty answer timeline to teams, then explicitly explains 
   })
   profile.timeline!.stages = []
   const wrapper = mount(AnswerProfile, { props: { profile, loading: false, error: '' } })
-  expect(wrapper.text()).toContain('McLaren（迈凯伦）')
+  expect(wrapper.text()).toContain('McLaren迈凯伦')
   await wrapper.setProps({ profile: { ...profile, constructors: [] } })
   expect(wrapper.text()).toContain('暂无可用车队数据')
   wrapper.unmount()

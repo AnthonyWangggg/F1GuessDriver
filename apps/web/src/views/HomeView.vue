@@ -65,10 +65,12 @@ onMounted(() => {
     <section id="grid" class="start-grid launch-grid" aria-labelledby="modes-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">THREE WAYS TO RACE</p>
+          <p class="eyebrow">CHOOSE YOUR RACE</p>
           <h2 id="modes-title">选择你的挑战</h2>
         </div>
-        <span class="section-note">同一份热爱，三种发车方式。</span>
+        <RouterLink to="/rooms" class="button primary"
+          >自定义房间 <RaceIcon name="diagonal"
+        /></RouterLink>
       </div>
       <div class="mode-grid">
         <RouterLink

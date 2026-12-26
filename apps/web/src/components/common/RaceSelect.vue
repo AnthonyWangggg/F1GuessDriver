@@ -218,6 +218,9 @@ onBeforeUnmount(() => {
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+[role='option'] + [role='option'] {
+  margin-top: 5px;
+}
 [role='option'],
 .menu p {
   display: flex;

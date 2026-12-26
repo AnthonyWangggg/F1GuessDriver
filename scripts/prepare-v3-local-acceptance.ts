@@ -12,7 +12,10 @@ const cluster = new Pool({ connectionString: root })
 const suffix = randomBytes(6).toString('hex')
 const read = (name: string) => readFile(name, 'utf8')
 const output = process.env.V3_ACCEPTANCE_ENV_FILE
-if (!output || !/^local-private\/local-v3-[a-f0-9]{8}\/acceptance-env\.json$/.test(output))
+if (
+  !output ||
+  !/^local-private\/local-v3-[a-f0-9]{8}\/acceptance-env(?:-[a-f0-9]{8})?\.json$/.test(output)
+)
   throw new Error('Choose an acceptance-env.json in the isolated cluster directory')
 const legends = JSON.parse(await read('data/game/beginner-legends.json')) as {
   drivers: { driverId: string }[]
@@ -27,7 +30,7 @@ try {
   assert.ok(
     directory
       .replaceAll('\\', '/')
-      .endsWith('/' + output.replace('/acceptance-env.json', '/pgdata')),
+      .endsWith('/' + output.slice(0, output.lastIndexOf('/')) + '/pgdata'),
   )
   assert.equal(Math.floor(version / 10000), 18)
   for (const fixture of ['modes', 'bo3'] as const) {
@@ -54,7 +57,7 @@ try {
       } finally {
         await migration.close()
       }
-      assert.equal((await admin.query('SELECT * FROM drizzle.__drizzle_migrations')).rowCount, 17)
+      assert.equal((await admin.query('SELECT * FROM drizzle.__drizzle_migrations')).rowCount, 18)
       await admin.query(`GRANT SELECT ON drivers,driver_aliases,constructors,constructor_aliases,
         driver_stats,dataset_versions,driver_career_timelines TO ${runtime};
         GRANT SELECT, INSERT, UPDATE ON game_sessions TO ${runtime};
@@ -150,7 +153,7 @@ try {
         await assert.rejects(app.query(denied), { code: '42501' })
       environment[fixture.toUpperCase() + '_BROWSER_DATABASE_URL'] = url('local_admin')
       environment[fixture.toUpperCase() + '_BROWSER_RUNTIME_URL'] = url(runtime)
-      console.info(JSON.stringify({ fixture, migrations: 17, ...acl, forbiddenStatements: 3 }))
+      console.info(JSON.stringify({ fixture, migrations: 18, ...acl, forbiddenStatements: 3 }))
     } finally {
       await Promise.all([app.end(), admin.end()])
     }

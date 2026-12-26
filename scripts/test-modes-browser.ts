@@ -217,6 +217,12 @@ try {
   await page.unroute('**/api/v3/quick/games/*/guess')
   await page.reload()
   await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
+  await page.locator('.guess-row .attribute-details-trigger').first().click()
+  await expect(
+    page.locator('.attribute-popover .career-timeline .team-name strong').first(),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.attribute-popover')).toHaveCount(0)
   await captureV3(page, 'quick', page.getByRole('combobox'))
   checks.push(
     'historical quick twelve attempts, keyboard selection, lost-response idempotent retry and refresh',
@@ -268,7 +274,12 @@ try {
     await input.press('Enter')
     await target.getByRole('button', { name: '提交猜测', exact: true }).click()
   }
-  for (const query of ['gamma', 'beta', '塞纳']) {
+  const firstQuery = (
+    await admin.db.execute<{ family_name: string }>(
+      sql`select family_name from drivers where external_id in ('identity_gamma','identity_modern0') order by external_id limit 1`,
+    )
+  ).rows[0]!.family_name
+  for (const query of [firstQuery, 'beta', '塞纳']) {
     await chooseAndSubmit(query)
     await expect(page.getByRole('button', { name: '提交猜测', exact: true })).toBeDisabled()
   }
@@ -318,6 +329,9 @@ try {
       ).rows[0]!.id
     const answerPath = origin + '/api/v3/daily/entries/' + id + '/answer-profile'
     expect((await page.request.get(answerPath)).status()).toBe(409)
+    const careerPath =
+      origin + '/api/v3/daily/entries/' + id + '/timeline?driverId=' + encodeURIComponent(answer)
+    expect((await page.request.get(careerPath)).status()).toBe(404)
     const guessPath = origin + '/api/v3/daily/entries/' + id + '/guess'
     const settled = page.waitForResponse((response) => response.url() === guessPath)
     await chooseAndSubmit(
@@ -343,6 +357,7 @@ try {
     const profile = await page.request.get(answerPath)
     expect(profile.status()).toBe(200)
     expect((await profile.json()).driver.id).toBe(answer)
+    expect((await page.request.get(careerPath)).status()).toBe(200)
     completedDaily = answerPath
     if (name === '新手模式') {
       const toast = page.locator('.award-toast')
@@ -424,7 +439,7 @@ try {
     const me = result.rows.find(
       (row: { principalId: string }) => row.principalId === profile.person.principalId,
     )
-    expect(me.badges.map((b: { id: string }) => '/badges/' + b.id + '.svg')).toEqual(selected)
+    expect(me.badges.map((b: { id: string }) => '/badges/' + b.id + '.png')).toEqual(selected)
   }
   await awards.getByRole('button', { name: '卸下称号 · 新秀' }).click()
   await expect(awards.getByRole('button', { name: '佩戴称号 · 新秀' })).toBeVisible()
@@ -595,6 +610,7 @@ try {
   await expect(page.getByRole('combobox')).toBeVisible()
   await page.goto(origin + '/leaderboards')
   await expect(page.getByRole('table', { name: '总积分排名' })).toContainText('3')
+  await expect(page.getByRole('columnheader', { name: '结算次数' })).toHaveCount(0)
   await expect(page.locator('tbody tr').first().locator('td').first()).toHaveText('P1')
   await expect(page.locator('tbody tr').first()).toHaveAttribute('data-rank', '1')
   await expect(page.locator('tr[data-self="true"] .rank-badges img')).toHaveAttribute(

@@ -10,6 +10,15 @@ import {
 } from '@f1/shared'
 
 const messages: Record<string, string> = {
+  ROOM_RECONNECT: '房主正在重连，请稍后加入。',
+  ROOM_LEFT: '你已离开房间或被移出，请重新加入。',
+  ROOM_GONE: '房间不存在或已解散。',
+  ROOM_PASSWORD: '房间密码错误，请重试。',
+  ROOM_CHANGED: '房间状态已更新，请确认后重试。',
+  ROOM_FULL: '席位已满或当前不可加入。',
+  ROOM_ALREADY_HOST: '你已有房间，请先返回原房间。',
+  ROOM_POOL: '题库或次数无效，请刷新后重新选择。',
+  ROOM_TEMPLATE_NAME: '同名模板已存在。',
   MODES_DISABLED: '该模式暂未开放，请稍后再试。',
   DAILY_V2_NOT_READY: '正式每日挑战的积分服务尚未就绪，请稍后再试。',
   ACTIVE_GAME_CONFIRMATION_REQUIRED: '存在未完成游戏，请刷新活动列表并确认新开。',
@@ -96,12 +105,23 @@ export async function request<T>(
 }
 const versionQuery = (version?: string) =>
   version ? `?version=${encodeURIComponent(version)}` : ''
+export type TimelineSource = 'daily' | { seriesId: string } | { roomCode: string }
 export const api = {
   answerProfile: (id: string) =>
     request(`/games/${encodeURIComponent(id)}/answer-profile`, answerProfileSchema),
-  timeline: (id: string, driverId: string) =>
+  timeline: (id: string, driverId: string, source?: TimelineSource) =>
     request(
-      `/games/${encodeURIComponent(id)}/drivers/${encodeURIComponent(driverId)}/timeline`,
+      source && typeof source === 'object' && 'roomCode' in source
+        ? '/v3/rooms/timeline?' +
+            new URLSearchParams({ code: source.roomCode, round: id, driverId })
+        : source
+          ? (source === 'daily'
+              ? '/v3/daily/entries/'
+              : '/v3/bo3/series/' + encodeURIComponent(source.seriesId) + '/rounds/') +
+            encodeURIComponent(id) +
+            '/timeline?driverId=' +
+            encodeURIComponent(driverId)
+          : `/games/${encodeURIComponent(id)}/drivers/${encodeURIComponent(driverId)}/timeline`,
       timelineResponseSchema,
     ),
   options: () => request('/game-options', gameOptionsSchema),

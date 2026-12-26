@@ -137,9 +137,9 @@ defineEmits<{ dismiss: [] }>()
 .rules-section strong {
   color: var(--ink);
 }
-.rules-section:first-child {
-  background: var(--surface);
-  padding-block: 8px 16px;
+.rules-section:nth-child(odd) {
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--surface));
+  border: 1px solid var(--surface-muted);
 }
 .rules-feedback,
 .arrows {

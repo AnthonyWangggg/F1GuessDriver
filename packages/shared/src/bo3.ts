@@ -10,6 +10,7 @@ import { matchOpponentProgressSchema } from './matching.js'
 export const BO3_CONTRACT = 'match-v2-bo3' as const
 export const BO3_LEASE_MS = 45_000
 export const bo3OperationSchema = z.object({ idempotencyKey: z.uuid() }).strict()
+export const bo3CountsSchema = z.record(difficultySchema, z.number().int().nonnegative())
 export const bo3QueueSchema = bo3OperationSchema.extend({ difficulty: difficultySchema }).strict()
 export const bo3RoundOperationSchema = bo3OperationSchema.extend({ roundId: z.uuid() }).strict()
 export const bo3GuessSchema = bo3RoundOperationSchema.extend({ driverId: driverIdSchema }).strict()

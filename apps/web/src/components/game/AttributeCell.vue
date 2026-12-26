@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TeamName from './TeamName.vue'
 import RaceIcon from '../common/RaceIcon.vue'
 import { computed, ref } from 'vue'
 import type {
@@ -19,6 +20,7 @@ const props = defineProps<{
   position: number
   animate: boolean
   gameId?: string | undefined
+  timelineSource?: import('../../services/api').TimelineSource | undefined
   driverId?: string | undefined
   rulesVersion?: RulesVersion | undefined
 }>()
@@ -41,7 +43,7 @@ async function loadTimeline() {
   timelineLoading.value = true
   timelineError.value = ''
   try {
-    timeline.value = await api.timeline(props.gameId, props.driverId)
+    timeline.value = await api.timeline(props.gameId, props.driverId, props.timelineSource)
   } catch {
     timelineError.value = '效力时间线暂时无法加载，请关闭后重试。'
   } finally {
@@ -107,7 +109,8 @@ const teams = computed(() =>
             ></span
           ><span v-else>{{ text }}</span></template
         >
-        <template #timeline><CareerTimeline v-if="timeline" :stages="timeline.stages" /></template>
+        <template #item="{ item }"><TeamName :label="item" /></template
+        ><template #timeline><CareerTimeline v-if="timeline" :stages="timeline.stages" /></template>
       </AttributeDetails>
       <AttributeDetails
         v-else-if="kind === 'activeDecades' && Array.isArray(result.value)"
