@@ -3,7 +3,6 @@ import { driverIdSchema, publicDriverSchema, guessHistorySchema } from './game.j
 const pool = z
   .array(driverIdSchema)
   .min(5)
-  .max(10000)
   .refine((ids) => new Set(ids).size === ids.length)
 const code = z.string().regex(/^[A-F0-9]{8}$/)
 const password = z.string().max(64)
@@ -33,7 +32,7 @@ export const roomCatalog = z.strictObject({
       aliases: z.array(z.string()),
       country: z.string(),
       teams: z.array(z.string()),
-      decades: z.array(z.number()),
+      years: z.array(z.number().int()),
       starts: z.number(),
       wins: z.number(),
       titles: z.number(),
@@ -46,13 +45,29 @@ export const roomCatalog = z.strictObject({
   ),
 })
 export type RoomCatalog = z.infer<typeof roomCatalog>
+// One bit per eligible driver, in stable ID order for the locked dataset.
+export function encodeRoomPool(ids: string[], catalog: RoomCatalog) {
+  const selected = new Set(ids)
+  return catalog.entries
+    .map((e) => e.driver.id)
+    .sort()
+    .map((id) => (selected.has(id) ? '1' : '0'))
+    .join('')
+}
+const submittedPool = z.union([pool, z.string().regex(/^[01]+$/)])
+const submittedRules = roomRules.extend({ pool: submittedPool })
 export const roomCommand = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('create'), rules: roomRules, password, version: z.string() }),
+  z.strictObject({
+    action: z.literal('create'),
+    rules: submittedRules,
+    password,
+    version: z.string(),
+  }),
   z.strictObject({
     action: z.literal('save'),
     id: z.uuid().optional(),
     name,
-    drivers: pool,
+    drivers: submittedPool,
     version: z.string(),
   }),
   z.strictObject({ action: z.literal('delete'), id: z.uuid() }),
@@ -60,7 +75,7 @@ export const roomCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('edit'),
     code,
-    rules: roomRules,
+    rules: submittedRules,
     password: password.optional(),
     revision: z.number().int(),
   }),

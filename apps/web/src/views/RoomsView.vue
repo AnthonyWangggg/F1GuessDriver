@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import type { RoomCatalog, RoomCommand, RoomRules, RoomView, PublicDriver } from '@f1/shared'
+import {
+  encodeRoomPool,
+  type RoomCatalog,
+  type RoomCommand,
+  type RoomRules,
+  type RoomView,
+  type PublicDriver,
+} from '@f1/shared'
 import AppHeader from '../components/layout/AppHeader.vue'
 import AppFooter from '../components/layout/AppFooter.vue'
 import RoomEditor from '../components/game/RoomEditor.vue'
@@ -191,7 +198,9 @@ async function editor() {
     busy.value = false
   }
 }
-function save(rules: RoomRules, password?: string) {
+function save(selection: RoomRules, password?: string) {
+  if (!catalog.value) return
+  const rules = { ...selection, pool: encodeRoomPool(selection.pool, catalog.value) }
   const r = room.value
   if (r) void send({ action: 'edit', rules, code: r.code, password, revision: r.revision })
   else if (catalog.value)
@@ -489,29 +498,70 @@ onBeforeUnmount(() => {
           </div>
         </details>
       </section>
-      <section v-if="room.phase === 'racing'" class="room-panel">
-        <div class="bar">
-          <h2>第 {{ room.number }} 局 {{ room.decider ? '· 决胜局' : '' }}</h2>
-          <strong class="timer">{{ countdown }} 秒</strong>
-        </div>
-        <form v-if="!watcher" @submit.prevent="submit">
-          <DriverSearch
-            :key="room.round"
-            v-model="selected"
-            :version="room.version"
-            :guessed-ids="room.guesses.map((g) => g.driver.id)"
-            :disabled="!canGuess"
-            @confirm="submit"
-          />
-          <div class="tools">
-            <button class="button primary" :disabled="busy || !canGuess || !selected">
-              提交猜测</button
-            ><button type="button" class="button secondary" @click="surrender" :disabled="busy">
-              投降本局</button
-            ><span>剩余 {{ room.rules.attempts - room.guesses.length }} 次</span>
+      <div v-if="room.phase !== 'waiting'" class="duel-grid">
+        <section v-if="room.phase === 'racing'" class="room-panel">
+          <div class="bar">
+            <h2>第 {{ room.number }} 局 {{ room.decider ? '· 决胜局' : '' }}</h2>
+            <strong class="timer">{{ countdown }} 秒</strong>
           </div>
-        </form>
-      </section>
+          <form v-if="!watcher" @submit.prevent="submit">
+            <DriverSearch
+              :key="room.round"
+              v-model="selected"
+              :version="room.version"
+              :guessed-ids="room.guesses.map((g) => g.driver.id)"
+              :disabled="!canGuess"
+              @confirm="submit"
+            />
+            <div class="tools">
+              <button class="button primary" :disabled="busy || !canGuess || !selected">
+                提交猜测</button
+              ><button type="button" class="button secondary" @click="surrender" :disabled="busy">
+                投降本局</button
+              ><span>剩余 {{ room.rules.attempts - room.guesses.length }} 次</span>
+            </div>
+          </form>
+        </section>
+        <template v-for="(list, i) in room.colors" :key="i"
+          ><section v-if="watcher || i === (host ? 1 : 0)" class="room-panel opponent-progress">
+            <div class="bar">
+              <h3>{{ watcher ? (i ? '挑战者' : '房主') + '的猜测进度' : '对手猜测进度' }}</h3>
+              <b role="status">{{ list.length }} / {{ room.rules.attempts }} 次</b>
+            </div>
+            <progress
+              :value="list.length"
+              :max="room.rules.attempts"
+              aria-label="已猜次数"
+            ></progress>
+            <div class="feedback keys">
+              <b
+                v-for="key in ['国籍', '首秀', '车队', '世冠', '胜场', '领奖台', '起步', '杆位']"
+                :key="key"
+                >{{ key }}</b
+              >
+            </div>
+            <small v-if="!list.length">等待首次猜测</small>
+            <div class="color-list">
+              <div
+                class="feedback"
+                v-for="(row, n) in [...list].reverse()"
+                :key="list.length - n"
+                :aria-label="'第' + (list.length - n) + '次猜测'"
+              >
+                <span v-for="(color, j) in row" :key="j" :class="color">{{
+                  color === 'correct'
+                    ? '✓'
+                    : color === 'partial'
+                      ? '≈'
+                      : color === 'wrong'
+                        ? '×'
+                        : '?'
+                }}</span>
+              </div>
+            </div>
+          </section></template
+        >
+      </div>
       <GuessTable
         v-if="!watcher && room.phase !== 'waiting' && catalog"
         :key="room.round"
@@ -523,28 +573,6 @@ onBeforeUnmount(() => {
         :reveal-attempt="room.guesses.length"
         :ended="room.phase !== 'racing'"
       />
-      <template v-for="(list, i) in room.colors" :key="i"
-        ><section
-          v-if="room.phase !== 'waiting' && (watcher || i === (host ? 1 : 0))"
-          class="room-panel"
-        >
-          <h3>{{ i ? '挑战者' : '房主' }} · 颜色反馈</h3>
-          <p>国籍 / 首次起步 / 车队 / 世界冠军 / 分站冠军 / 领奖台 / 起步 / 杆位</p>
-          <div class="color-list">
-            <div class="feedback" v-for="(row, n) in list" :key="n">
-              <span v-for="(color, j) in row" :key="j" :class="color">{{
-                color === 'correct'
-                  ? '✓'
-                  : color === 'partial'
-                    ? '≈'
-                    : color === 'wrong'
-                      ? '×'
-                      : '?'
-              }}</span>
-            </div>
-          </div>
-        </section></template
-      >
     </template>
     <details class="room-panel">
       <summary>自定义房间规则</summary>
@@ -713,16 +741,50 @@ onBeforeUnmount(() => {
   max-height: 240px;
   overflow: auto;
 }
+.rooms .duel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.rooms .duel-grid > :only-child {
+  grid-column: 1/-1;
+}
+.rooms .room-panel.opponent-progress {
+  gap: 10px;
+}
+.rooms .opponent-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--red-ink);
+}
+.rooms .feedback.keys {
+  font-size: clamp(10px, 1.2vw, 13px);
+  text-align: center;
+  white-space: nowrap;
+  color: var(--muted-ink);
+}
+@media (max-width: 900px) {
+  .rooms .duel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rooms .feedback {
+    gap: 2px;
+  }
+  .rooms .opponent-progress {
+    padding: 14px;
+  }
+}
 .rooms .color-list {
-  max-height: 300px;
+  max-height: 165px;
   overflow: auto;
 }
 .rooms .feedback {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+
   gap: 5px;
   margin-bottom: 4px;
-  max-width: 480px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 .rooms .feedback span {
   padding: 6px;

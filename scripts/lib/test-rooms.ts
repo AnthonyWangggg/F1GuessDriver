@@ -31,6 +31,22 @@ export async function checkRooms(browser: Browser, db: Database, origin: string)
     await button(host, '创建房间').click()
     await expect(host.getByRole('heading', { name: /选择答案车手/ })).toBeVisible()
     await button(host, '历史困难').click()
+    const count = await host.locator('.drivers label').count()
+    expect(count).toBeGreaterThan(0)
+    await expect(host.locator('.drivers input:checked')).toHaveCount(count)
+    await expect(host.locator('.drivers img').first()).toBeVisible()
+    await host.getByRole('combobox', { name: '国籍', exact: true }).click()
+    const option = host.getByRole('option').first()
+    await option.click()
+    await expect(option).toHaveAttribute('aria-selected', 'true')
+    await option.click()
+    await expect(option).toHaveAttribute('aria-selected', 'false')
+    await host.keyboard.press('Escape')
+    await host.getByLabel('结束年份').fill('1999')
+    await expect(host.locator('.drivers label')).toHaveCount(0)
+    await host.getByLabel('结束年份').fill('2001')
+    await expect(host.locator('.drivers label')).toHaveCount(count)
+    await button(host, '重置筛选').click()
     await button(host, 'BO1').click()
     await button(host, '6次').click()
     await button(host, '210秒').click()
@@ -48,6 +64,21 @@ export async function checkRooms(browser: Browser, db: Database, origin: string)
     const sync = async (page: Page) =>
       roomView.parse(await (await post(page, { action: 'sync', code })).json())
     const room = await sync(host)
+    expect(room.rules.pool).toHaveLength(count)
+    const stored = roomCatalog.parse(await (await host.request.get(path + '/catalog')).json())
+    expect(stored.templates[0]?.drivers).toEqual(room.rules.pool)
+    for (const pool of ['11111', '1'.padEnd(count, '0')]) {
+      expect(
+        (
+          await post(host, {
+            action: 'edit',
+            code,
+            revision: room.revision,
+            rules: { ...room.rules, pool },
+          })
+        ).status(),
+      ).toBe(409)
+    }
     expect(room.rules).toMatchObject({ bestOf: 1, seconds: 210, attempts: 6 })
     expect(
       (
@@ -92,6 +123,9 @@ export async function checkRooms(browser: Browser, db: Database, origin: string)
     expect((await post(watch, guess)).status()).toBe(409)
     const attempts = await Promise.all([post(host, guess), post(host, guess)])
     expect(attempts.map((r) => r.status()).sort()).toEqual([200, 409])
+    await expect(guest.locator('.opponent-progress')).toContainText('1 / 6 次')
+    await expect(guest.locator('.opponent-progress .color-list span')).toHaveCount(8)
+    await captureV3(guest, 'room-progress', guest.getByRole('heading', { level: 1 }))
     const observer = await sync(watch)
     expect(observer.guesses).toEqual([])
     expect(observer.colors[0]).toHaveLength(1)

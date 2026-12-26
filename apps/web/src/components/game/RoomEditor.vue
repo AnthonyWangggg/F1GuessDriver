@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { RoomRules, RoomCatalog, RoomView } from '@f1/shared'
+import { encodeRoomPool, type RoomRules, type RoomCatalog, type RoomView } from '@f1/shared'
 import RaceSelect from '../common/RaceSelect.vue'
 import { constructorName, driverName, englishName } from '../../services/display'
 import { nationalityDisplay } from '../../config/nationalities'
@@ -65,7 +65,7 @@ const entries = computed(() => props.catalog.entries)
 const selected = ref(
   new Set(prior?.pool ?? entries.value.filter((e) => e.beginner).map((e) => e.driver.id)),
 )
-const undo = ref<Set<string>>(),
+const undo = ref<{ ids: Set<string>; name: string }>(),
   query = ref(''),
   onlySelected = ref(false),
   count = ref(5),
@@ -75,7 +75,7 @@ const undo = ref<Set<string>>(),
   templateId = ref(''),
   saving = ref(false)
 const label = ref(prior?.poolName ?? '新手')
-const criteria = ref({ country: [] as string[], team: [] as string[], decade: [] as string[] })
+const criteria = ref({ country: [] as string[], team: [] as string[] })
 const ranges = ref(
   (['starts', 'wins', 'titles'] as const).map((field, i) => ({
     field,
@@ -84,32 +84,33 @@ const ranges = ref(
     max: '',
   })),
 )
-const types = ['country', 'team', 'decade'] as const
+const types = ['country', 'team'] as const
 const filters = computed(() =>
-  types.map((key, i) => {
-    const values = new Set(
-      entries.value.flatMap((e) =>
-        key === 'team' ? e.teams : key === 'country' ? [e.country] : e.decades.map(String),
-      ),
-    )
-    const options = [...values].sort().map((value) => ({
-      value,
-      label:
-        key === 'team'
-          ? constructorName(value, props.catalog.teams[value] ?? value)
-          : key === 'country'
-            ? nationalityDisplay(value).label
-            : value + ' 年代',
-    }))
-    return { key, label: ['国籍', '车队', '年代'][i]!, options }
+  types.map((key) => {
+    const values = new Set(entries.value.flatMap((e) => (key === 'team' ? e.teams : [e.country])))
+    return {
+      key,
+      label: key === 'team' ? '车队' : '国籍',
+      options: [...values].sort().map((value) => ({
+        value,
+        label:
+          key === 'team'
+            ? constructorName(value, props.catalog.teams[value] ?? value)
+            : nationalityDisplay(value).label,
+      })),
+    }
   }),
 )
-const choice = ref({ country: '', team: '', decade: '' })
-function addFilter(key: (typeof types)[number]) {
-  const value = choice.value[key]
-  if (value && !criteria.value[key].includes(value)) criteria.value[key].push(value)
-  choice.value[key] = ''
-}
+const fromYear = ref<number | ''>(''),
+  toYear = ref<number | ''>('')
+const lastYear = computed(() => Math.max(1950, ...entries.value.map((e) => e.years.at(-1) ?? 1950)))
+const invalidYears = computed(
+  () =>
+    [fromYear.value, toYear.value].some(
+      (n) => n !== '' && (!Number.isInteger(n) || n < 1950 || n > lastYear.value),
+    ) ||
+    (fromYear.value !== '' && toYear.value !== '' && fromYear.value > toYear.value),
+)
 const normalize = (s: string) =>
   s
     .toLowerCase()
@@ -117,7 +118,7 @@ const normalize = (s: string) =>
     .replace(/[\p{M}\s._·-]/gu, '')
 const matches = computed(() => {
   const q = normalize(query.value),
-    { team, country, decade } = criteria.value
+    { team, country } = criteria.value
   return entries.value.filter(
     (e) =>
       (!onlySelected.value || selected.value.has(e.driver.id)) &&
@@ -127,7 +128,11 @@ const matches = computed(() => {
         )) &&
       (!country.length || country.includes(e.country)) &&
       (!team.length || e.teams.some((t) => team.includes(t))) &&
-      (!decade.length || e.decades.some((d) => decade.includes(String(d)))) &&
+      !invalidYears.value &&
+      ((!fromYear.value && !toYear.value) ||
+        e.years.some(
+          (y) => y >= (fromYear.value || 1950) && y <= (toYear.value || lastYear.value),
+        )) &&
       ranges.value.every(
         (f) =>
           (f.min === '' || e[f.field] >= Number(f.min)) &&
@@ -139,11 +144,18 @@ const remaining = computed(() =>
   matches.value.map((e) => e.driver.id).filter((id) => !selected.value.has(id)),
 )
 function change(ids: Iterable<string>, name = '自选题库') {
-  undo.value = new Set(selected.value)
+  undo.value = { ids: new Set(selected.value), name: label.value }
   selected.value = new Set(ids)
   label.value = name
   notice.value = ''
   error.value = ''
+}
+function preset(key: 'beginner' | 'normal' | 'all', name: string) {
+  clearFilters()
+  change(
+    entries.value.filter((e) => key === 'all' || e[key]).map((e) => e.driver.id),
+    name,
+  )
 }
 function toggle(id: string) {
   const ids = new Set(selected.value)
@@ -160,6 +172,7 @@ function randomAdd() {
   change(next)
 }
 function clearFilters() {
+  fromYear.value = toYear.value = ''
   query.value = ''
   onlySelected.value = false
   for (const k of types) criteria.value[k] = []
@@ -169,6 +182,8 @@ function theme() {
   const names = filters.value.flatMap((f) =>
     f.options.filter((o) => criteria.value[f.key].includes(o.value)).map((o) => o.label),
   )
+  if (fromYear.value || toYear.value)
+    names.push((fromYear.value || 1950) + '–' + (toYear.value || lastYear.value))
   change(
     matches.value.map((e) => e.driver.id),
     names.join(' · ').slice(0, 40) || '筛选题库',
@@ -205,7 +220,7 @@ async function save(mode: 'save' | 'delete' | 'copy') {
             action: 'save',
             name,
             version: props.catalog.version,
-            drivers: [...selected.value],
+            drivers: encodeRoomPool([...selected.value], props.catalog),
             ...(mode === 'save' && templateId.value ? { id: templateId.value } : {}),
           },
     )
@@ -242,45 +257,22 @@ function submit() {
   <div class="editor-layout">
     <section class="room-panel">
       <p class="eyebrow">01 / DRIVER POOL</p>
-      <h2>选择答案车手 · {{ selected.size }} / {{ entries.length }}</h2>
-      <p>至少选择 5 人。猜测时仍可输入名单外的车手。抽完一轮重新洗牌。</p>
-      <div class="tools">
-        <button
-          @click="
-            change(
-              entries.filter((e) => e.beginner).map((e) => e.driver.id),
-              '新手',
-            )
-          "
-        >
-          新手
-        </button>
-        <button
-          @click="
-            change(
-              entries.filter((e) => e.normal).map((e) => e.driver.id),
-              '普通',
-            )
-          "
-        >
-          普通
-        </button>
-        <button
-          @click="
-            change(
-              entries.map((e) => e.driver.id),
-              '历史困难',
-            )
-          "
-        >
-          历史困难
-        </button>
-        <button @click="change([])">清空</button
-        ><button :disabled="!undo" @click="undo && change(undo)">撤销</button>
+      <div class="bar">
+        <h2>选择答案车手</h2>
+        <strong class="total" role="status">已选 {{ selected.size }} 人</strong>
+      </div>
+      <p>全库共 {{ entries.length }} 位车手，可全部选入。至少选 5 人，猜测时可用名单外的车手。</p>
+      <div class="pool-group">
+        <h3>官方预设</h3>
+        <div class="trio">
+          <button @click="preset('beginner', '新手')">新手</button>
+          <button @click="preset('normal', '普通')">普通</button>
+          <button @click="preset('all', '历史困难')">历史困难</button>
+        </div>
       </div>
       <details>
         <summary>我的题库模板 · {{ catalog.templates.length }}</summary>
-        <div class="tools">
+        <div class="template-row">
           <RaceSelect
             label="我的模板"
             v-model="templateId"
@@ -296,11 +288,13 @@ function submit() {
             placeholder="模板名称"
             aria-label="模板名称"
           />
+        </div>
+        <div class="template-actions">
           <button
             :disabled="saving || !templateName.trim() || selected.size < 5"
             @click="save('save')"
           >
-            {{ templateId ? '更新并重命名' : '保存模板' }}
+            {{ templateId ? '更新模板' : '保存模板' }}
           </button>
           <button
             v-if="templateId"
@@ -313,22 +307,29 @@ function submit() {
         <p role="status">{{ notice }}</p>
         <p role="alert" v-if="error">{{ error }}</p>
       </details>
-      <input
-        v-model="query"
-        type="search"
-        aria-label="筛选车手"
-        placeholder="搜索中英文姓名或别名"
-      />
-      <div class="theme-grid">
-        <div v-for="f in filters" :key="f.key">
+      <div class="pool-group">
+        <div class="bar">
+          <h3>筛选车手</h3>
+          <button @click="clearFilters">重置筛选</button>
+        </div>
+        <input
+          v-model="query"
+          type="search"
+          aria-label="筛选车手"
+          placeholder="搜索中英文姓名或别名"
+        />
+        <div class="theme-grid">
           <RaceSelect
-            v-model="choice[f.key]"
+            v-for="f in filters"
+            :key="f.key"
+            v-model:selections="criteria[f.key]"
             :label="f.label"
             :search="'搜索' + f.label"
-            :options="[{ value: '', label: '添加' + f.label }, ...f.options]"
-            @change="addFilter(f.key)"
+            :options="f.options"
           />
-          <div class="tools">
+        </div>
+        <div class="chips" v-if="types.some((k) => criteria[k].length)">
+          <template v-for="f in filters" :key="f.key">
             <button
               v-for="(value, i) in criteria[f.key]"
               :key="value"
@@ -336,67 +337,115 @@ function submit() {
             >
               {{ f.options.find((o) => o.value === value)?.label }} ×
             </button>
-          </div>
+          </template>
         </div>
-      </div>
-      <details>
-        <summary>数据范围 · 起步、分站冠军、世界冠军</summary>
-        <div v-for="r in ranges" :key="r.field" class="tools">
-          <span>{{ r.label }}</span
+        <div class="range-row">
+          <b>参赛年份</b
           ><input
             type="number"
-            min="0"
-            :aria-label="r.label + '最少'"
-            placeholder="最少"
-            v-model="r.min"
+            aria-label="起始年份"
+            min="1950"
+            :max="lastYear"
+            placeholder="1950"
+            v-model="fromYear"
           />至<input
             type="number"
-            min="0"
-            :aria-label="r.label + '最多'"
-            placeholder="最多"
-            v-model="r.max"
+            aria-label="结束年份"
+            min="1950"
+            :max="lastYear"
+            :placeholder="String(lastYear)"
+            v-model="toYear"
           />
         </div>
-      </details>
-      <div class="tools">
-        <label><input type="checkbox" v-model="onlySelected" /> 仅看已选</label
-        ><button @click="clearFilters">重置筛选</button
-        ><button @click="theme" :disabled="!matches.length">
-          使用此主题 · {{ matches.length }}
-        </button>
+        <small v-if="invalidYears" role="alert"
+          >请填写 1950 至 {{ lastYear }} 之间的年份，起始年不能晚于结束年。</small
+        >
+        <details>
+          <summary>按生涯成绩筛选（可选）</summary>
+          <p>例如，世界冠军最少填 1，只显示曾夺冠的车手。留空表示不限。</p>
+          <div v-for="r in ranges" :key="r.field" class="range-row">
+            <span>{{ r.label }}</span
+            ><input
+              type="number"
+              min="0"
+              :aria-label="r.label + '最少'"
+              placeholder="最少"
+              v-model="r.min"
+            />至<input
+              type="number"
+              min="0"
+              :aria-label="r.label + '最多'"
+              placeholder="最多"
+              v-model="r.max"
+            />
+          </div>
+        </details>
       </div>
-      <div class="tools">
-        <button @click="change([...selected, ...remaining])">全部加入</button
-        ><button
-          @click="change([...selected].filter((id) => !matches.some((e) => e.driver.id === id)))"
-        >
-          移除筛选结果
-        </button>
-        <input
-          type="number"
-          aria-label="随机添加人数"
-          min="1"
-          :max="remaining.length"
-          v-model="count"
-        /><button
-          :disabled="!Number.isInteger(count) || count < 1 || count > remaining.length"
-          @click="randomAdd"
-        >
-          随机加入 · 可选 {{ remaining.length }}
-        </button>
+      <div class="pool-group">
+        <div class="bar">
+          <h3>筛选结果 · {{ matches.length }} 人</h3>
+          <label><input type="checkbox" v-model="onlySelected" /> 仅看已选</label>
+        </div>
+        <div class="trio">
+          <button :disabled="!remaining.length" @click="change([...selected, ...remaining])">
+            全部加入
+          </button>
+          <button
+            :disabled="matches.length === remaining.length"
+            @click="change([...selected].filter((id) => !matches.some((e) => e.driver.id === id)))"
+          >
+            全部移除
+          </button>
+          <button @click="theme" :disabled="!matches.length">替换名单</button>
+        </div>
+        <div class="random-row">
+          <small>可加入 {{ remaining.length }} 人</small
+          ><input
+            type="number"
+            aria-label="随机添加人数"
+            min="1"
+            :max="remaining.length"
+            v-model="count"
+          /><button
+            :disabled="!Number.isInteger(count) || count < 1 || count > remaining.length"
+            @click="randomAdd"
+          >
+            随机加入
+          </button>
+        </div>
       </div>
       <div class="drivers">
-        <label v-for="e in matches" :key="e.driver.id"
-          ><input
+        <label v-for="e in matches" :key="e.driver.id">
+          <span class="country" :title="nationalityDisplay(e.country).label">
+            <img
+              v-if="nationalityDisplay(e.country).flagSrc"
+              :src="nationalityDisplay(e.country).flagSrc ?? undefined"
+              :alt="nationalityDisplay(e.country).label"
+              loading="lazy"
+            />
+            <small>{{ e.country }}</small>
+          </span>
+          <span
+            ><strong>{{ englishName(e.driver) }}</strong
+            ><small v-if="driverName(e.driver) !== englishName(e.driver)">{{
+              driverName(e.driver)
+            }}</small
+            ><small v-else>{{ nationalityDisplay(e.country).label.split('（')[0] }}</small></span
+          >
+          <input
             type="checkbox"
             :checked="selected.has(e.driver.id)"
             @change="toggle(e.driver.id)"
-          /><span
-            >{{ englishName(e.driver)
-            }}<small>{{ driverName(e.driver) }} · {{ e.country }}</small></span
-          ></label
-        >
+          />
+        </label>
         <p v-if="!matches.length">没有匹配的车手。</p>
+      </div>
+      <div class="bar selection">
+        <b>已选 {{ selected.size }} 人</b>
+        <div class="tools">
+          <button :disabled="!undo" @click="undo && change(undo.ids, undo.name)">撤销</button
+          ><button :disabled="!selected.size" @click="change([])">清空名单</button>
+        </div>
       </div>
     </section>
     <section class="room-panel settings">
@@ -404,7 +453,7 @@ function submit() {
       <h2>比赛设置</h2>
       <div v-for="(c, i) in controls" :key="c.name" class="setting">
         <b>{{ c.name }}</b>
-        <div class="tools">
+        <div class="tools" :class="{ series: !i }">
           <button
             v-for="n in c.values"
             :key="n"
@@ -460,20 +509,88 @@ function submit() {
   gap: 20px;
   align-items: start;
 }
+.total {
+  font-size: 18px;
+  color: var(--red-ink);
+  background: var(--surface-red);
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+.pool-group,
+.template-row,
+.template-actions,
+.range-row,
+.random-row,
+.trio {
+  display: grid;
+  gap: 9px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.template-row,
+.template-actions {
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  margin-top: 8px;
+}
+.trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.range-row {
+  grid-template-columns: 5em minmax(0, 1fr) auto minmax(0, 1fr);
+  margin-top: 6px;
+}
+.random-row {
+  grid-template-columns: 1fr minmax(60px, 0.65fr) 1fr;
+}
+.pool-group h3 {
+  font-size: 17px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.selection {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.country {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.country img {
+  width: 30px;
+  height: 20px;
+  object-fit: contain;
+}
+.country small {
+  font-size: 11px;
+  font-weight: 800;
+}
+.drivers strong {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.drivers label:hover {
+  box-shadow: inset 0 0 0 1px var(--red-ink);
+}
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .drivers {
   max-height: 380px;
   overflow: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
   gap: 6px;
 }
 .drivers label {
-  display: flex;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 20px;
+  cursor: pointer;
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -493,8 +610,47 @@ function submit() {
   display: grid;
   gap: 8px;
 }
+.template-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.template-actions button:only-child,
+.setting .tools button:last-child {
+  grid-column: 1/-1;
+}
+.settings .setting .tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.settings .setting .tools.series {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.editor-layout .settings .setting .tools button,
+.editor-layout .template-actions button {
+  padding-inline: 2px;
+  font-size: 14px;
+}
 .settings label {
   display: block;
+}
+@media (max-width: 550px) {
+  .editor-layout .pool-group .trio button,
+  .editor-layout .pool-group .random-row button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .range-row {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .range-row > :first-child {
+    grid-column: 1/-1;
+  }
+  .random-row {
+    grid-template-columns: 1fr 65px 1fr;
+  }
+  .random-row small {
+    font-size: 12px;
+  }
 }
 @media (max-width: 860px) {
   .editor-layout,

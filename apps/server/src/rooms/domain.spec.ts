@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { representedYears } from './service.js'
 import { roomRules } from '@f1/shared'
 import { createRoom, member, startRound, settle, present, tick, expired } from './domain.js'
 
@@ -22,6 +23,23 @@ function setup() {
 }
 
 describe('custom room', () => {
+  it('filters seasons using evidence even across a break at the same team', () => {
+    expect(
+      representedYears([
+        {
+          startYear: 2002,
+          endYear: 2006,
+          resultIds: ['jolpica:result:2003:2:fixture', 'jolpica:result:2003:3:fixture'],
+        },
+      ]),
+    ).toEqual([2002, 2003, 2006])
+    expect(
+      roomRules.safeParse({
+        ...rules,
+        pool: Array.from({ length: 10001 }, (_, i) => 'jolpica:driver:d' + i),
+      }).success,
+    ).toBe(true)
+  })
   it('validates selectable settings', () => {
     expect(roomRules.safeParse(rules).success).toBe(true)
     for (const change of [

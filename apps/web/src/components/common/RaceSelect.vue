@@ -7,7 +7,11 @@ const props = defineProps<{
   options: readonly { value: T; label: string; aliases?: readonly string[] }[]
   search?: string
 }>()
-const model = defineModel<T>({ required: true })
+const model = defineModel<T>()
+const selections = defineModel<T[]>('selections')
+function isSelected(value: T) {
+  return selections.value?.includes(value) ?? value === model.value
+}
 const emit = defineEmits<{ change: [] }>()
 const id = useId()
 const root = ref<HTMLElement>()
@@ -22,7 +26,13 @@ const normalize = (s: string) =>
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[\p{M}\s._-]/gu, '')
-const title = computed(() => props.options.find((o) => o.value === model.value)?.label)
+const title = computed(() =>
+  selections.value
+    ? selections.value.length
+      ? props.label + ' · 已选 ' + selections.value.length
+      : props.label + '（多选）'
+    : props.options.find((o) => o.value === model.value)?.label,
+)
 const filtered = computed(() => {
   const term = normalize(query.value)
   return term
@@ -51,6 +61,14 @@ function toggle() {
 function choose(index: number, pointer = false) {
   const option = filtered.value[index]
   if (!option) return
+  if (selections.value) {
+    const value = option.value
+    selections.value = isSelected(value)
+      ? selections.value.filter((v) => v !== value)
+      : [...selections.value, value]
+    active.value = index
+    return
+  }
   close()
   trigger.value?.focus({ preventScroll: true })
   if (pointer) trigger.value?.blur()
@@ -130,18 +148,24 @@ onBeforeUnmount(() => {
         autocomplete="off"
         @input="highlight(0)"
       />
-      <div :id="id" ref="list" role="listbox" :aria-label="label">
+      <div
+        :id="id"
+        ref="list"
+        role="listbox"
+        :aria-multiselectable="selections ? true : undefined"
+        :aria-label="label"
+      >
         <div
           v-for="(option, i) in filtered"
           :id="id + '-' + i"
           :key="option.value"
           role="option"
           :class="{ active: active === i }"
-          :aria-selected="option.value === model"
+          :aria-selected="isSelected(option.value)"
           @mousedown.prevent
           @click="choose(i, true)"
         >
-          {{ option.label }}<RaceIcon v-if="option.value === model" name="check" />
+          {{ option.label }}<RaceIcon v-if="isSelected(option.value)" name="check" />
         </div>
       </div>
       <p v-if="!filtered.length" role="status">无匹配结果</p>

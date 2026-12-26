@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto'
-import { sql } from 'drizzle-orm'
-import { drivers, driverAliases, constructors, type Database } from '@f1/database'
+import { eq, sql } from 'drizzle-orm'
+import {
+  drivers,
+  driverAliases,
+  constructors,
+  driverCareerTimelines,
+  type Database,
+} from '@f1/database'
 import { roomCatalog, roomLobby, type RoomCommand, type RoomRules } from '@f1/shared'
 import type { IdentityTx } from '../identity/access.js'
 import { hashPassword, verifyPassword } from '../identity/crypto.js'
@@ -57,6 +63,21 @@ function expiry(r: Room) {
     ),
   )
 }
+// A stint may include a break. Only include seasons with recorded evidence.
+export function representedYears(
+  stages: { startYear: number; endYear: number; resultIds?: string[] }[],
+) {
+  const years = new Set<number>()
+  for (const stage of stages) {
+    years.add(stage.startYear)
+    years.add(stage.endYear)
+    for (const id of stage.resultIds ?? []) {
+      const match = /^jolpica:result:(\d{4}):/.exec(id)
+      if (match) years.add(Number(match[1]))
+    }
+  }
+  return [...years].sort((a, b) => a - b)
+}
 export class RoomService {
   private data: GameService
   constructor(
@@ -76,6 +97,11 @@ export class RoomService {
     const groups = beginnerGroups(rows, Number(meta.statsAsOf.slice(0, 4)))
     const easy = new Set([...groups.modern, ...groups.legend].map((d) => d.driverId))
     const normal = new Set(answerPool(rows, 'normal').map((d) => d.driverId))
+    const timelines = await tx
+      .select({ id: driverCareerTimelines.driverId, stages: driverCareerTimelines.stages })
+      .from(driverCareerTimelines)
+      .where(eq(driverCareerTimelines.datasetVersion, meta.version))
+    const years = new Map(timelines.map((t) => [t.id, representedYears(t.stages)]))
     const names = new Map((await tx.select().from(drivers)).map((d) => [d.id, publicDriver(d)]))
     const aliases = new Map<string, string[]>()
     for (const a of await tx
@@ -102,7 +128,7 @@ export class RoomService {
         aliases: aliases.get(d.driverId) ?? [],
         country: d.nationalityCode,
         teams: d.constructorIds,
-        decades: d.activeDecades,
+        years: years.get(d.driverId) ?? [],
         starts: d.raceStarts,
         wins: d.wins,
         titles: d.championships,
@@ -138,9 +164,25 @@ export class RoomService {
       }),
     )
   }
-  private async validate(tx: IdentityTx, version: string, ids: string[], attempts = 1) {
+  private async resolvePool(
+    tx: IdentityTx,
+    version: string,
+    input: string | string[],
+    attempts = 1,
+  ) {
     const all = new Set((await this.pool(tx, version)).map((d) => d.driverId))
-    requireRoom(ids.every((d) => all.has(d)) && attempts <= all.size, 'ROOM_POOL')
+    requireRoom(attempts <= all.size, 'ROOM_POOL')
+    if (typeof input === 'string') {
+      requireRoom(input.length === all.size, 'ROOM_POOL')
+      const ids = [...all].sort().filter((_, index) => input[index] === '1')
+      requireRoom(ids.length >= 5, 'ROOM_POOL')
+      return ids
+    }
+    requireRoom(
+      input.every((id) => all.has(id)),
+      'ROOM_POOL',
+    )
+    return input
   }
   async timeline(tx: IdentityTx, id: string, code: string, round: string, driverId: string) {
     const row = (
@@ -167,7 +209,7 @@ export class RoomService {
       const current = await this.data.version(tx, this.version)
       requireRoom(current.version === b.version, 'ROOM_POOL')
       if (b.action === 'save') {
-        await this.validate(tx, b.version, b.drivers)
+        const ids = await this.resolvePool(tx, b.version, b.drivers)
         const match = (
           await tx.execute(
             sql`select id from room_templates where principal_id=${id} and name=${b.name}`,
@@ -176,22 +218,22 @@ export class RoomService {
         requireRoom(!match || match.id === b.id, 'ROOM_TEMPLATE_NAME')
         if (b.id) {
           const updated = await tx.execute(
-            sql`update room_templates set name=${b.name},drivers=${JSON.stringify(b.drivers)}::jsonb,dataset_version=${b.version} where id=${b.id} and principal_id=${id}`,
+            sql`update room_templates set name=${b.name},drivers=${JSON.stringify(ids)}::jsonb,dataset_version=${b.version} where id=${b.id} and principal_id=${id}`,
           )
           requireRoom(updated.rowCount)
         } else
           await tx.execute(
-            sql`insert into room_templates(principal_id,name,drivers,dataset_version) values (${id},${b.name},${JSON.stringify(b.drivers)}::jsonb,${b.version})`,
+            sql`insert into room_templates(principal_id,name,drivers,dataset_version) values (${id},${b.name},${JSON.stringify(ids)}::jsonb,${b.version})`,
           )
         return { ok: true }
       }
-      await this.validate(tx, b.version, b.rules.pool, b.rules.attempts)
+      const pool = await this.resolvePool(tx, b.version, b.rules.pool, b.rules.attempts)
       await tx.execute(sql`delete from custom_rooms where expires_at<=clock_timestamp()`)
       const password = b.password ? await hashPassword(b.password) : null
       const code = randomBytes(4).toString('hex').toUpperCase()
       const now = await clock(tx),
         host = member(id, await displayName(tx, id), now)
-      const r = createRoom(this.named(b.rules, host.name), host, now)
+      const r = createRoom(this.named({ ...b.rules, pool }, host.name), host, now)
       const inserted = await tx.execute(
         sql`insert into custom_rooms(code,host_id,dataset_version,password_hash,state,expires_at) values(${code},${id},${b.version},${password},${JSON.stringify(r)}::jsonb,${expiry(r)}) on conflict do nothing`,
       )
@@ -260,8 +302,13 @@ export class RoomService {
           break
         case 'edit':
           requireRoom(side === 0 && r.phase === 'waiting')
-          await this.validate(tx, version, b.rules.pool, b.rules.attempts)
-          r.rules = this.named(b.rules, r.host.name)
+          r.rules = this.named(
+            {
+              ...b.rules,
+              pool: await this.resolvePool(tx, version, b.rules.pool, b.rules.attempts),
+            },
+            r.host.name,
+          )
           if (b.password !== undefined)
             password = b.password ? await hashPassword(b.password) : null
           if (!b.rules.spectators) r.watchers = []
