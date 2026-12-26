@@ -50,6 +50,10 @@ const roster = computed(() => {
 })
 const countdown = ref(0),
   idleTime = ref(0)
+const remaining = computed(() =>
+  room.value ? room.value.rules.attempts - room.value.guesses.length : 0,
+)
+const padded = (n: number) => String(n).padStart(2, '0')
 const canGuess = computed(
   () =>
     room.value?.phase === 'racing' &&
@@ -400,7 +404,9 @@ onBeforeUnmount(() => {
           >
         </div>
         <details>
-          <summary>{{ room.rules.poolName }} · {{ room.rules.pool.length }} 位候选车手</summary>
+          <summary>
+            本房题库 · {{ room.rules.poolName }} · {{ room.rules.pool.length }} 位候选车手
+          </summary>
           <div class="roster">
             <span v-for="e in roster" :key="e.driver.id"
               >{{ englishName(e.driver) }} · {{ driverName(e.driver) }}</span
@@ -490,21 +496,42 @@ onBeforeUnmount(() => {
         </div>
         <details v-if="room.rules.spectators">
           <summary>观众 · {{ room.watchers.length }}</summary>
-          <div v-for="m in room.watchers" :key="m.id" class="tools">
-            {{ m.name
-            }}<button v-if="host" @click="send({ action: 'kick', code, member: m.id })">
-              移出观众
-            </button>
-          </div>
+          <ul v-if="room.watchers.length" class="spectators">
+            <li v-for="m in room.watchers" :key="m.id">
+              <img src="/spectator.png" alt="" width="32" height="32" />
+              <span>{{ m.name }}</span>
+              <button
+                v-if="host"
+                :aria-label="'移出观众 ' + m.name"
+                title="移出观众"
+                :disabled="busy"
+                @click="send({ action: 'kick', code, member: m.id })"
+              >
+                ×
+              </button>
+            </li>
+          </ul>
+          <small v-else>暂无观众</small>
         </details>
       </section>
-      <div v-if="room.phase !== 'waiting'" class="duel-grid">
-        <section v-if="room.phase === 'racing'" class="room-panel">
-          <div class="bar">
-            <h2>第 {{ room.number }} 局 {{ room.decider ? '· 决胜局' : '' }}</h2>
-            <strong class="timer">{{ countdown }} 秒</strong>
+      <section v-if="room.phase === 'racing'" class="room-panel round-clock">
+        <div class="bar">
+          <h2>第 {{ room.number }} 局 {{ room.decider ? '· 决胜局' : '' }}</h2>
+          <strong class="timer">{{ countdown }} 秒</strong>
+        </div>
+      </section>
+      <div v-if="room.phase !== 'waiting'" class="duel-grid" :class="{ 'player-grid': !watcher }">
+        <section v-if="!watcher" class="room-panel cockpit">
+          <div v-if="room.phase === 'racing'" class="attempt-meter">
+            <b>剩余猜测</b
+            ><progress
+              :max="room.rules.attempts"
+              :value="remaining"
+              aria-label="剩余猜测次数"
+            ></progress>
+            <strong role="status">{{ padded(remaining) }}/{{ padded(room.rules.attempts) }}</strong>
           </div>
-          <form v-if="!watcher" @submit.prevent="submit">
+          <form v-if="room.phase === 'racing'" class="guess-controls" @submit.prevent="submit">
             <DriverSearch
               :key="room.round"
               v-model="selected"
@@ -513,14 +540,34 @@ onBeforeUnmount(() => {
               :disabled="!canGuess"
               @confirm="submit"
             />
-            <div class="tools">
-              <button class="button primary" :disabled="busy || !canGuess || !selected">
-                提交猜测</button
-              ><button type="button" class="button secondary" @click="surrender" :disabled="busy">
-                投降本局</button
-              ><span>剩余 {{ room.rules.attempts - room.guesses.length }} 次</span>
-            </div>
+            <button
+              class="button primary"
+              aria-label="提交猜测"
+              :disabled="busy || !canGuess || !selected"
+            >
+              提交<span>猜测</span>
+            </button>
+            <button
+              type="button"
+              class="button secondary"
+              aria-label="投降本局"
+              @click="surrender"
+              :disabled="busy"
+            >
+              投降<span>本局</span>
+            </button>
           </form>
+          <GuessTable
+            v-if="catalog"
+            :key="room.round"
+            :game-id="room.round"
+            :timeline-source="{ roomCode: code }"
+            :guesses="room.guesses"
+            :constructors="catalog.teams"
+            rules-version="v3"
+            :reveal-attempt="room.guesses.length"
+            :ended="room.phase !== 'racing'"
+          />
         </section>
         <template v-for="(list, i) in room.colors" :key="i"
           ><section v-if="watcher || i === (host ? 1 : 0)" class="room-panel opponent-progress">
@@ -562,17 +609,6 @@ onBeforeUnmount(() => {
           </section></template
         >
       </div>
-      <GuessTable
-        v-if="!watcher && room.phase !== 'waiting' && catalog"
-        :key="room.round"
-        :game-id="room.round"
-        :timeline-source="{ roomCode: code }"
-        :guesses="room.guesses"
-        :constructors="catalog.teams"
-        rules-version="v3"
-        :reveal-attempt="room.guesses.length"
-        :ended="room.phase !== 'racing'"
-      />
     </template>
     <details class="room-panel">
       <summary>自定义房间规则</summary>
@@ -747,6 +783,133 @@ onBeforeUnmount(() => {
   gap: 16px;
   align-items: start;
 }
+.rooms .spectators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rooms .spectators li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 9px;
+  padding: 5px 14px 5px 5px;
+  background: var(--surface-muted);
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.rooms .spectators span {
+  overflow-wrap: anywhere;
+}
+.rooms .spectators img {
+  border-radius: 50%;
+  flex: none;
+}
+.rooms .room-panel .spectators li button {
+  min-height: 32px;
+  padding: 0;
+  width: 32px;
+  font-size: 20px;
+  border-radius: 50%;
+  margin-right: -9px;
+  flex: none;
+}
+.rooms .round-clock {
+  padding-block: 14px;
+}
+.rooms .round-clock h2 {
+  font-weight: 900;
+}
+.rooms .player-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 33%);
+}
+.rooms .attempt-meter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+.rooms .attempt-meter strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.rooms .attempt-meter progress {
+  min-width: 0;
+  flex: 1;
+  height: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: none;
+  appearance: none;
+  background: var(--surface-muted);
+}
+.rooms .attempt-meter progress::-webkit-progress-bar {
+  background: var(--surface-muted);
+}
+.rooms .attempt-meter progress::-webkit-progress-value {
+  background: var(--red-ink);
+  border-radius: 8px;
+}
+.rooms .attempt-meter progress::-moz-progress-bar {
+  background: var(--red-ink);
+}
+.rooms .cockpit .guess-controls {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 9px;
+}
+.rooms .guess-controls .button {
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  white-space: nowrap;
+  gap: 0;
+}
+.rooms .guess-controls .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rooms .guess-controls .search-input-wrap {
+  height: 46px;
+}
+.rooms .guess-controls .search-input-wrap input {
+  background: transparent;
+  border: 0;
+  padding: 0 6px;
+}
+.rooms .guess-controls .search-icon {
+  padding-left: 9px;
+}
+.rooms .guess-controls .suggestions {
+  top: 50px;
+  width: max(100%, min(330px, 75vw));
+}
+.rooms .cockpit .table-panel {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+.rooms .cockpit .table-heading {
+  padding-inline: 0;
+}
+.rooms .cockpit .table-heading h2 {
+  font-size: 18px;
+}
+.rooms .opponent-progress .feedback.keys {
+  font-size: 12px;
+}
 .rooms .duel-grid > :only-child {
   grid-column: 1/-1;
 }
@@ -765,6 +928,9 @@ onBeforeUnmount(() => {
   color: var(--muted-ink);
 }
 @media (max-width: 900px) {
+  .rooms .player-grid .opponent-progress {
+    order: -1;
+  }
   .rooms .duel-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -773,6 +939,31 @@ onBeforeUnmount(() => {
   }
   .rooms .opponent-progress {
     padding: 14px;
+  }
+}
+@media (max-width: 580px) {
+  .rooms .cockpit {
+    padding: 12px;
+  }
+  .rooms .cockpit .guess-controls {
+    gap: 5px;
+  }
+  .rooms .guess-controls .button {
+    padding-inline: 9px;
+    font-size: 14px;
+    min-width: 46px;
+  }
+  .rooms .guess-controls .button span {
+    display: none;
+  }
+  .rooms .opponent-progress .feedback.keys {
+    font-size: 10px;
+  }
+  .rooms .cockpit .table-heading {
+    flex-wrap: wrap;
+  }
+  .rooms .attempt-meter {
+    gap: 8px;
   }
 }
 .rooms .color-list {
