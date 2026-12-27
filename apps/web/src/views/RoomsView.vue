@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
         <div class="bar">
           <h2>游戏大厅 · {{ filtered.length }}</h2>
           <form
-            class="tools"
+            class="tools join-room"
             @submit.prevent="router.push('/rooms/' + joinCode.trim().toUpperCase())"
           >
             <input
@@ -822,6 +822,27 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
+}
+.rooms .room-panel form.join-room {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  width: min(100%, 345px);
+  gap: 8px;
+}
+.rooms .join-room input {
+  min-width: 0;
+}
+.rooms .join-room .button {
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .rooms .room-panel form.join-room {
+    width: 100%;
+  }
+  .rooms .room-panel .join-room :is(input, .button) {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
 }
 .rooms .warning,
 .rooms [role='alert'] {

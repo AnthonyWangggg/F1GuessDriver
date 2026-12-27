@@ -28,6 +28,13 @@ export async function checkRooms(browser: Browser, db: Database, origin: string)
       await page.goto(origin + '/rooms')
       await button(page, '知道了').click()
     }
+    for (const page of [host, guest]) {
+      const field = await page.getByLabel('房间码', { exact: true }).boundingBox()
+      const submit = await button(page, '前往房间').boundingBox()
+      expect(field!.x + field!.width).toBeLessThan(submit!.x)
+      expect(Math.abs(field!.y - submit!.y)).toBeLessThan(1)
+      expect(submit!.x + submit!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    }
     await button(host, '创建房间').click()
     await expect(button(host, '公平对战')).toHaveAttribute('aria-pressed', 'true')
     const backgrounds = await host
