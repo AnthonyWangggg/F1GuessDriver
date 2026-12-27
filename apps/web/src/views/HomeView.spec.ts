@@ -19,11 +19,12 @@ beforeEach(() => {
   })
 })
 describe('Driver Guess 3.0 home', () => {
-  it('shows the live driver count and only links to the three 3.0 modes', async () => {
+  it('shows the live driver count and links to all four game modes', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', component: HomeView },
+        { path: '/rooms', component: { template: '<div />' } },
         { path: '/play/:mode', component: { template: '<div />' } },
       ],
     })
@@ -40,6 +41,7 @@ describe('Driver Guess 3.0 home', () => {
       '/play/daily',
       '/play/quick',
       '/play/match',
+      '/rooms',
     ])
     expect(wrapper.find('a[href="/daily"], a[href="/match"], a[href="/game"]').exists()).toBe(false)
     wrapper.unmount()

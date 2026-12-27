@@ -10,6 +10,8 @@ import {
   type RoomCatalog,
   type RoomView,
 } from '@f1/shared'
+import RoomConfirm from '../common/RoomConfirm.vue'
+const confirmBox = ref<InstanceType<typeof RoomConfirm>>()
 import RaceSelect from '../common/RaceSelect.vue'
 import { constructorName, driverName, englishName } from '../../services/display'
 import { nationalityDisplay } from '../../config/nationalities'
@@ -285,7 +287,7 @@ function theme() {
     names.join(' · ').slice(0, 40) || '筛选题库',
   )
 }
-function loadTemplate() {
+async function loadTemplate() {
   const t = props.catalog.templates.find((t) => t.id === templateId.value)
   if (!t) {
     templateName.value = ''
@@ -299,7 +301,10 @@ function loadTemplate() {
   }
   const valid = new Set(entries.value.map((e) => e.driver.id)),
     missing = t.drivers.filter((id) => !valid.has(id))
-  if (missing.length && !window.confirm('以下车手已失效，移除后载入？ ' + missing.join('、')))
+  if (
+    missing.length &&
+    !(await confirmBox.value?.ask('移除失效车手？', missing.join('、'), '移除并载入'))
+  )
     return
   clearFilters()
   change(
@@ -310,7 +315,11 @@ function loadTemplate() {
   onlySelected.value = true
 }
 async function save(mode: 'save' | 'delete' | 'copy') {
-  if (mode === 'delete' && !window.confirm('确认删除此个人模板？')) return
+  if (
+    mode === 'delete' &&
+    !(await confirmBox.value?.ask('删除个人模板？', '删除后无法恢复，当前配置会保留。', '删除模板'))
+  )
+    return
   saving.value = true
   error.value = ''
   try {
@@ -362,6 +371,7 @@ function submit() {
 </script>
 <template>
   <div class="editor-layout">
+    <RoomConfirm ref="confirmBox" />
     <section class="room-panel">
       <p class="eyebrow">01 / DRIVER POOL</p>
       <div class="theme-grid modes" role="group" aria-label="题库模式">

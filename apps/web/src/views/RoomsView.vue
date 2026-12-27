@@ -12,13 +12,16 @@ import {
 } from '@f1/shared'
 import AppHeader from '../components/layout/AppHeader.vue'
 import AppFooter from '../components/layout/AppFooter.vue'
+import RaceDialog from '../components/common/RaceDialog.vue'
+import RoomConfirm from '../components/common/RoomConfirm.vue'
+import RoomResult from '../components/game/RoomResult.vue'
 import RoomEditor from '../components/game/RoomEditor.vue'
 import DriverSearch from '../components/game/DriverSearch.vue'
 import GuessTable from '../components/game/GuessTable.vue'
 import { command, getCatalog, initRooms, listRooms } from '../services/rooms'
 import { ApiError } from '../services/api'
 import { nationalityDisplay } from '../config/nationalities'
-import { driverName, englishName, constructorName } from '../services/display'
+import { constructorName } from '../services/display'
 const route = useRoute(),
   router = useRouter()
 const code = computed(() => String(route.params.code ?? '').toUpperCase())
@@ -63,7 +66,7 @@ const search = ref(''),
   loading = ref(true),
   error = ref(''),
   connection = ref(''),
-  copied = ref(false),
+  copied = ref(''),
   selected = ref<PublicDriver | null>(null)
 const host = computed(() => room.value?.role === 'host'),
   watcher = computed(() => room.value?.role === 'watch')
@@ -100,7 +103,15 @@ function updateTime() {
   countdown.value = Math.max(0, Math.ceil((r.deadline - now) / 1000))
   idleTime.value = Math.max(0, Math.ceil((r.idleUntil - now) / 1000))
 }
+const confirmBox = ref<InstanceType<typeof RoomConfirm>>()
+const resultOpen = ref(false)
+const admission = ref<{ code: string; watch: boolean }>()
+let copyTimer: ReturnType<typeof setTimeout>
 function install(r: RoomView) {
+  if (r.phase !== room.value?.phase || r.round !== room.value?.round) {
+    resultOpen.value = ['interval', 'finished'].includes(r.phase)
+    if (room.value?.phase === 'racing' && r.phase !== 'racing') confirmBox.value?.answer()
+  }
   if (r.round !== room.value?.round) selected.value = null
   room.value = r
   received = Date.now()
@@ -112,7 +123,7 @@ function clear() {
   editing.value = false
   password.value = ''
   selected.value = null
-  copied.value = false
+  copied.value = ''
   serial++
 }
 function report(e: unknown) {
@@ -157,6 +168,11 @@ async function load() {
           if (token === serial && 'role' in data) install(data)
         } catch (e) {
           if (!(e instanceof ApiError && e.code === 'ROOM_LEFT')) throw e
+          const card = (await listRooms(code.value)).find((c) => c.code === code.value)
+          if (token !== serial) return
+          if (!card) throw Error('房间不存在或已解散。')
+          await enter(card, !!(card.playing || card.occupied) && card.spectators)
+          return
         }
       }
       if (room.value && catalog.value?.version !== room.value.version) {
@@ -180,6 +196,7 @@ async function send(body: RoomCommand) {
     if ('role' in data) {
       install(data)
       if (body.action === 'create' || body.action === 'join' || body.action === 'edit') {
+        admission.value = undefined
         password.value = ''
         editing.value = false
         if (code.value !== data.code) await router.push('/rooms/' + data.code)
@@ -190,19 +207,47 @@ async function send(body: RoomCommand) {
     if (body.action === 'guess') selected.value = null
     return true
   } catch (e) {
+    if (body.action === 'join' && e instanceof ApiError && e.code === 'ROOM_PASSWORD')
+      admission.value = { code: body.code, watch: body.watch }
     report(e)
     return false
   } finally {
     busy.value = false
   }
 }
-function action(name: 'ready' | 'unready' | 'reset' | 'finish' | 'start') {
+async function action(name: 'ready' | 'unready' | 'reset' | 'finish' | 'start') {
   const r = room.value
-  if (!r || (name === 'finish' && !window.confirm('确认结束无限赛制并结算当前比分？'))) return
+  if (
+    !r ||
+    (name === 'finish' &&
+      !(await confirmBox.value?.ask('结束整场比赛？', '按当前比分结算无限赛制。', '确认结束')))
+  )
+    return
   void send({ action: name, code: r.code, revision: r.revision })
 }
-function join(watch: boolean) {
-  void send({ action: 'join', code: code.value, watch, password: password.value })
+function enter(card: (typeof rooms.value)[number], spectate: boolean) {
+  error.value = ''
+  password.value = ''
+  if (card.locked && !card.mine) {
+    admission.value = { code: card.code, watch: spectate }
+    return
+  }
+  return send({ action: 'join', code: card.code, watch: spectate, password: '' })
+}
+function cancelJoin() {
+  if (busy.value) return
+  admission.value = undefined
+  password.value = ''
+  error.value = ''
+  if (code.value) void router.replace('/rooms')
+}
+function join() {
+  if (admission.value) void send({ action: 'join', ...admission.value, password: password.value })
+}
+async function kick(member: string) {
+  const r = room.value
+  if (r && (await confirmBox.value?.ask('移出房间？', '该成员将离开当前房间。', '确认移出')))
+    void send({ action: 'kick', code: r.code, member })
 }
 function submit() {
   if (selected.value && canGuess.value && room.value)
@@ -213,9 +258,17 @@ function submit() {
       round: room.value.round,
     })
 }
-function surrender() {
+async function surrender() {
   const r = room.value
-  if (r && window.confirm('确认投降本局？对手将赢得这一局。'))
+  if (
+    r &&
+    (await confirmBox.value?.ask(
+      '确认投降本局？',
+      '确认投降当前小局？仅本局判负，整场赛事会按赛程继续。',
+      '确认投降本局',
+      '取消，继续本局',
+    ))
+  )
     void send({ action: 'surrender', code: r.code, round: r.round })
 }
 async function editor() {
@@ -252,8 +305,9 @@ async function share(link: boolean) {
     await navigator.clipboard.writeText(
       link ? new URL('/rooms/' + code.value, location.origin).href : code.value,
     )
-    copied.value = true
-    setTimeout(() => (copied.value = false), 2200)
+    clearTimeout(copyTimer)
+    copied.value = link ? '邀请链接已复制' : '房间码已复制'
+    copyTimer = setTimeout(() => (copied.value = ''), 3000)
   } catch {
     error.value = '无法访问剪贴板，请手动复制房间码。'
   }
@@ -261,15 +315,22 @@ async function share(link: boolean) {
 async function leave() {
   if (busy.value) return false
   if (!room.value) return true
-  if (host.value && !window.confirm('离开将解散房间，所有玩家和观众都会退出。确认解散吗？'))
-    return false
-  if (
-    !host.value &&
-    !watcher.value &&
-    ['racing', 'interval'].includes(room.value.phase) &&
-    !window.confirm('离开会放弃本场比赛。确认退出吗？')
-  )
-    return false
+  const r = room.value
+  const approved = host.value
+    ? await confirmBox.value?.ask(
+        '解散房间？',
+        '所有玩家和观众都会退出，房间码将失效。',
+        '确认解散',
+      )
+    : await confirmBox.value?.ask(
+        '退出房间？',
+        !watcher.value && ['racing', 'interval'].includes(r.phase)
+          ? '退出将放弃本场比赛。'
+          : '你将返回游戏大厅。',
+        '确认退出',
+      )
+  if (!approved) return false
+  if (!room.value) return true
   if (!(await send({ action: 'leave', code: room.value.code }))) return false
   clear()
   return true
@@ -300,11 +361,54 @@ onBeforeUnmount(() => {
   serial++
   clearInterval(timer)
   clearInterval(clock)
+  clearTimeout(copyTimer)
   window.removeEventListener('beforeunload', closing)
 })
 </script>
 <template>
   <AppHeader />
+  <RoomConfirm ref="confirmBox" />
+  <RaceDialog
+    v-if="admission"
+    open
+    :title="admission.watch ? '加入观战' : '加入房间'"
+    close-label="关闭密码弹窗"
+    @dismiss="cancelJoin"
+  >
+    <form class="join-password" @submit.prevent="join">
+      <label
+        >房间 {{ admission.code
+        }}<input
+          v-model="password"
+          required
+          maxlength="64"
+          type="password"
+          autocomplete="off"
+          aria-label="房间密码"
+          placeholder="输入房间密码"
+      /></label>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <div class="points-controls">
+        <button type="button" class="button secondary" :disabled="busy" @click="cancelJoin">
+          取消</button
+        ><button class="button primary" :disabled="busy || !password">
+          {{ admission.watch ? '进入观战' : '加入比赛' }}
+        </button>
+      </div>
+    </form></RaceDialog
+  >
+  <RoomResult
+    v-if="room && resultOpen"
+    :key="room.round + room.phase"
+    :room="room"
+    :busy="busy"
+    :countdown="countdown"
+    @dismiss="resultOpen = false"
+    @finish="action('finish')"
+    @reset="action('reset')"
+    @leave="router.push('/rooms')"
+  />
+
   <main id="main-content" class="shell rooms">
     <div class="bar">
       <div>
@@ -315,7 +419,7 @@ onBeforeUnmount(() => {
               ? room
                 ? '修改房间'
                 : '创建房间'
-              : (room?.rules.name ?? (code ? '加入房间' : '自定义房间'))
+              : (room?.rules.name ?? (code ? '加入房间' : '自定义游戏'))
           }}
         </h1>
       </div>
@@ -332,7 +436,7 @@ onBeforeUnmount(() => {
       }}</RouterLink>
     </div>
     <p>双人同题 · 先猜中者获胜 · 只计车手收藏，不计积分与成就</p>
-    <p v-if="error || connection" role="alert" class="warning">
+    <p v-if="!admission && (error || connection)" role="alert" class="warning">
       {{ error || connection }} <button v-if="!editing" @click="load">刷新</button>
     </p>
     <p v-if="loading" role="status">正在连接围场…</p>
@@ -398,46 +502,44 @@ onBeforeUnmount(() => {
               {{ card.spectators ? card.watching + ' 人观战' : '不开放观战' }}</small
             >
           </div>
-          <RouterLink
-            v-if="card.mine || (!card.occupied && !card.playing) || card.spectators"
-            class="button secondary"
-            :to="'/rooms/' + card.code"
-            >{{
-              card.mine ? '返回房间' : card.occupied || card.playing ? '前往观战' : '加入房间'
-            }}</RouterLink
-          >
+          <div class="tools">
+            <RouterLink v-if="card.mine" class="button secondary" :to="'/rooms/' + card.code"
+              >返回房间</RouterLink
+            >
+            <template v-else>
+              <button
+                v-if="card.spectators"
+                class="button secondary"
+                :disabled="busy"
+                @click="enter(card, true)"
+              >
+                观战
+              </button>
+              <button
+                v-if="!card.occupied && !card.playing"
+                class="button primary"
+                :disabled="busy"
+                @click="enter(card, false)"
+              >
+                加入房间
+              </button>
+            </template>
+          </div>
         </article>
         <p v-if="!filtered.length && !connection" class="empty">当前没有符合条件的房间</p>
       </section>
     </template>
-    <section v-else-if="!room" class="room-panel access">
-      <p class="eyebrow">ROOM / {{ code }}</p>
-      <h2>选择入场方式</h2>
-      <form @submit.prevent="join(false)">
-        <input
-          v-model="password"
-          type="password"
-          maxlength="64"
-          autocomplete="off"
-          aria-label="房间密码"
-          placeholder="房间密码（免密请留空）"
-        />
-        <div class="tools">
-          <button class="button primary" :disabled="busy">加入比赛</button
-          ><button type="button" class="button secondary" :disabled="busy" @click="join(true)">
-            进入观战
-          </button>
-        </div>
-      </form>
-    </section>
+    <p v-else-if="!room">
+      {{ admission ? '请输入房间密码' : error ? '无法进入房间' : '正在进入房间…' }}
+    </p>
     <template v-else>
       <section class="room-panel">
         <div class="bar">
           <h2>房间码 {{ room.code }}</h2>
-          <div class="tools">
+          <div class="tools copy-actions">
             <button @click="share(false)">复制房间码</button
             ><button @click="share(true)">复制邀请链接</button
-            ><span v-if="copied" role="status">已复制</span>
+            ><span v-if="copied" class="copy-toast" role="status">{{ copied }}</span>
           </div>
         </div>
         <div class="tools">
@@ -465,20 +567,17 @@ onBeforeUnmount(() => {
             <span v-if="p && p.remaining < 50000"
               >重连中 · {{ Math.ceil(p.remaining / 1000) }} 秒</span
             >
-            <button
-              v-if="host && i && p && room.phase === 'waiting'"
-              @click="send({ action: 'kick', code, member: p.id })"
-            >
+            <button v-if="host && i && p && room.phase === 'waiting'" @click="kick(p.id)">
               移出选手
             </button>
           </div>
         </div>
-        <div v-if="room.message" role="status">
+        <div v-if="room.message && !room.answer" role="status">
           <strong>{{ room.message }}</strong>
         </div>
-        <div v-if="room.answer" class="result">
-          第 {{ room.number }} 局答案 · {{ englishName(room.answer) }} {{ driverName(room.answer) }}
-        </div>
+        <button class="button secondary" v-if="room.answer" @click="resultOpen = true">
+          查看{{ room.phase === 'finished' ? '本场' : '本局' }}结果
+        </button>
         <div class="bar" v-if="room.phase === 'waiting'">
           <p>
             {{
@@ -518,18 +617,7 @@ onBeforeUnmount(() => {
             结束整场
           </button>
         </div>
-        <div v-if="room.phase === 'finished'" class="bar">
-          <h2>
-            本场结束 ·
-            {{
-              room.wins[0] === room.wins[1]
-                ? '平局'
-                : (room.wins[0] > room.wins[1] ? room.host.name : (room.guest?.name ?? '挑战者')) +
-                  ' 获胜'
-            }}
-          </h2>
-          <button v-if="host" class="button primary" @click="action('reset')">再来一场</button>
-        </div>
+
         <div
           v-if="host && ['waiting', 'finished'].includes(room.phase) && idleTime < 120"
           class="tools"
@@ -551,11 +639,7 @@ onBeforeUnmount(() => {
             <summary>管理观众</summary>
             <div class="bar" v-for="m in room.watchers" :key="m.id">
               <span>{{ m.name }}</span
-              ><button
-                :disabled="busy"
-                :aria-label="'移出观众 ' + m.name"
-                @click="send({ action: 'kick', code, member: m.id })"
-              >
+              ><button :disabled="busy" :aria-label="'移出观众 ' + m.name" @click="kick(m.id)">
                 移出
               </button>
             </div>
@@ -659,7 +743,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <details class="room-panel">
-      <summary>自定义房间规则</summary>
+      <summary>自定义游戏规则</summary>
       <p>
         公平对战向双方展示相同的抽题条件，候选人数至少为每局猜测次数的 5 倍。自选题库由房主指定至少
         5 名车手，房主可能知道具体名单。
@@ -742,8 +826,8 @@ onBeforeUnmount(() => {
   margin-block: 6px;
 }
 .rooms
-  .room-panel
-  :is(button:not(.button, .search-clear, [aria-haspopup]), .tools input:not([type='checkbox'])) {
+  .room-panel:where(:not(.cockpit))
+  :is(button:not(.button, .clear-search, [aria-haspopup]), .tools input:not([type='checkbox'])) {
   background: var(--surface-muted);
   border-radius: 12px;
   color: var(--ink);
@@ -792,7 +876,7 @@ onBeforeUnmount(() => {
   }
 }
 .rooms .room-panel :is(.modes, .trio, .tools, .mode-filters) button[aria-pressed='true'],
-.rooms .room-panel button:not(.button):hover {
+.rooms .room-panel:where(:not(.cockpit)) button:not(.button):hover {
   background: var(--surface-red);
   border-color: var(--red-ink);
   color: var(--red-ink);
@@ -877,11 +961,7 @@ onBeforeUnmount(() => {
 .rooms .timer {
   color: var(--red-ink);
 }
-.rooms .result {
-  padding: 16px;
-  border-left: 4px solid var(--red-ink);
-  background: var(--surface-muted);
-}
+
 .rooms .duel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -964,6 +1044,19 @@ onBeforeUnmount(() => {
 }
 .rooms .attempt-meter progress::-moz-progress-bar {
   background: var(--red-ink);
+}
+.rooms .guess-controls .clear-search {
+  min-height: 0;
+  min-width: 0;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+}
+.rooms .guess-controls .clear-search svg {
+  width: 17px;
+  height: 17px;
 }
 .rooms .cockpit .guess-controls {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1102,7 +1195,32 @@ onBeforeUnmount(() => {
   text-align: center;
   padding: 36px;
 }
-.rooms .access {
-  max-width: 540px;
+.copy-actions {
+  position: relative;
+}
+.copy-toast {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 8px 12px;
+  border-radius: 10px;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 14px;
+}
+.join-password input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-block: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+.join-password [role='alert'] {
+  color: var(--red-ink);
 }
 </style>

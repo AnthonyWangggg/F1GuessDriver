@@ -7,7 +7,7 @@ useVisualViewport()
 
 const route = useRoute()
 // Change the revision only when publishing new release notes.
-const revision = 'achievements-collection-v1'
+const revision = 'custom-games-v1'
 const key = 'driver-guess:release-notes'
 const read = ref(false)
 try {

@@ -565,37 +565,3 @@ onBeforeUnmount(() => {
   </main>
   <AppFooter />
 </template>
-<style scoped>
-.series-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  background: var(--surface-muted);
-  padding: 14px 18px;
-  border-radius: 16px;
-  margin-bottom: 16px;
-  color: var(--muted-ink);
-  font-size: 14px;
-  font-weight: 700;
-}
-.series-summary .race-number {
-  font-size: clamp(21px, 4vw, 29px);
-  color: var(--ink);
-  vertical-align: middle;
-  margin-left: 8px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.series-points {
-  background: var(--surface);
-  padding: 7px 12px;
-  border-radius: 10px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.series-points.gain {
-  color: var(--green-ink);
-}
-</style>

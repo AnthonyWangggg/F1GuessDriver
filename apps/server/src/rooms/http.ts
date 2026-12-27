@@ -58,6 +58,14 @@ export function registerRooms(
     )
     return run(req, (tx, id) => service.lobby(tx, id, search))
   })
+  app.get('/api/v3/rooms/profile', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const { code, round } = parseRequest(
+      z.strictObject({ code: z.string().regex(/^[A-F0-9]{8}$/), round: z.uuid() }),
+      req.query,
+    )
+    return run(req, (tx, id) => service.profile(tx, id, code, round))
+  })
   app.get('/api/v3/rooms/timeline', async (req, reply) => {
     reply.header('Cache-Control', 'private, no-store')
     const { code, round, driverId } = parseRequest(

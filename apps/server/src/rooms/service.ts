@@ -228,6 +228,32 @@ export class RoomService {
     )
     return input
   }
+  async profile(tx: IdentityTx, id: string, code: string, round: string) {
+    const row = (
+      await tx.execute<RecordRow>(
+        sql`select state,dataset_version from custom_rooms where code=${code} and expires_at>clock_timestamp()`,
+      )
+    ).rows[0]
+    requireRoom(row && row.state.round === round, 'ROOM_LEFT')
+    const r = row.state,
+      viewer = findMember(r, id),
+      now = await clock(tx)
+    requireRoom(
+      viewer &&
+        now - viewer.seen < lease &&
+        !expired(r, now) &&
+        r.answer &&
+        (r.phase === 'interval' || r.phase === 'finished'),
+      'ROOM_LEFT',
+    )
+    return this.data.revealedProfile(tx, {
+      id: round,
+      datasetVersion: row.dataset_version,
+      answerDriverId: r.answer.id,
+      rulesVersion: 'v3',
+      status: 'revealed',
+    })
+  }
   async timeline(tx: IdentityTx, id: string, code: string, round: string, driverId: string) {
     const row = (
       await tx.execute<RecordRow>(

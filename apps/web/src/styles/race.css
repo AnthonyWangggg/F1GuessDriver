@@ -187,6 +187,14 @@ body .race-switch :is(.router-link-exact-active, [aria-pressed='true'])::before 
   border: 0;
   padding-top: 34px;
 }
+@media (min-width: 700px) {
+  .launch-grid .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.launch-grid [data-mode='rooms'] .mode-icon {
+  background: var(--surface-muted);
+}
 .launch-grid .mode-grid {
   gap: 16px;
 }
@@ -1104,4 +1112,37 @@ body .button:has(> .race-icon) {
   max-width: 100%;
   flex-wrap: wrap;
   font-weight: 700;
+}
+
+.series-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface-muted);
+  padding: 14px 18px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.series-summary .race-number {
+  font-size: clamp(21px, 4vw, 29px);
+  color: var(--ink);
+  vertical-align: middle;
+  margin-left: 8px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.series-points {
+  background: var(--surface);
+  padding: 7px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.series-points.gain {
+  color: var(--green-ink);
 }

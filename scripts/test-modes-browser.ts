@@ -94,8 +94,8 @@ try {
   })
   await page.goto(origin, { waitUntil: 'networkidle' })
   const announcement = page.getByRole('dialog', { name: '更新公告' })
-  await expect(announcement).toContainText('车手图鉴')
-  await expect(announcement).toContainText('新秀')
+  await expect(announcement).toContainText('自选题库')
+  await expect(announcement).toContainText('公平对战')
   for (const [width, theme] of [
     [375, 'light'],
     [1280, 'dark'],
@@ -110,8 +110,8 @@ try {
       path: 'local-private/verification/notice-' + theme + '.png',
     })
   }
-  await announcement.getByRole('link', { name: '前往奖杯室' }).click()
-  await expect(page.getByRole('heading', { name: '奖杯室', exact: true })).toBeVisible()
+  await announcement.getByRole('link', { name: '进入游戏大厅' }).click()
+  await expect(page.getByRole('heading', { name: '自定义游戏', exact: true })).toBeVisible()
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(origin)
   await expect(announcement).toHaveCount(0)
@@ -129,11 +129,9 @@ try {
   await expect(announcement).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(announcement).toHaveCount(0)
-  checks.push(
-    'release notes on new revision, trophy navigation, persistence and keyboard dismissal',
-  )
+  checks.push('release notes on new revision, room navigation, persistence and keyboard dismissal')
   checks.push('new anonymous mode session and persistent cookie after reload')
-  for (const name of ['每日一题', '快速游戏', '随机匹配'])
+  for (const name of ['每日一题', '快速游戏', '随机匹配', '自定义游戏'])
     await expect(
       page
         .getByRole('link', { name: new RegExp(name) })
