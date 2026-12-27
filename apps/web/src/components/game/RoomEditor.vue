@@ -451,25 +451,30 @@ function submit() {
           placeholder="搜索中英文姓名或别名"
         />
         <div class="theme-grid">
-          <RaceSelect
-            v-for="f in filters"
-            :key="f.key"
-            v-model:selections="criteria[f.key]"
-            :label="f.label"
-            :search="'搜索' + f.label"
-            :options="f.options"
-          />
-        </div>
-        <div class="chips" v-if="types.some((k) => criteria[k].length)">
-          <template v-for="f in filters" :key="f.key">
-            <button
-              v-for="(value, i) in criteria[f.key]"
-              :key="value"
-              @click="criteria[f.key].splice(i, 1)"
+          <div v-for="f in filters" :key="f.key" class="filter-group">
+            <RaceSelect
+              v-model:selections="criteria[f.key]"
+              :label="f.label"
+              :search="'搜索' + f.label"
+              :options="f.options"
+            />
+            <div
+              v-if="criteria[f.key].length"
+              class="chips"
+              role="group"
+              :aria-label="'已选' + f.label"
             >
-              {{ f.options.find((o) => o.value === value)?.label }} ×
-            </button>
-          </template>
+              <button
+                v-for="(value, i) in criteria[f.key]"
+                :key="value"
+                type="button"
+                @click="criteria[f.key].splice(i, 1)"
+              >
+                <span>{{ f.options.find((o) => o.value === value)?.label }}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          </div>
         </div>
         <div class="range-row">
           <b>参赛年份</b
@@ -698,7 +703,24 @@ function submit() {
 .pool-group h3 {
   font-size: 17px;
 }
+.filter-group {
+  min-width: 0;
+}
+.editor-layout .theme-grid .filter-group .chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
 .chips {
+  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

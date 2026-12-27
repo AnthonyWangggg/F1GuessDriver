@@ -15,18 +15,9 @@ const emit = defineEmits<{ dismiss: [] }>()
     <section>
       <ModeGlyph mode="rooms" />
       <div>
-        <h4>公平对战与自选题库</h4>
+        <h4>双人约战，支持观战</h4>
         <p>
-          公平对战向双方展示相同的筛选条件。想亲手挑选答案车手？切换到自选题库，还能保存个人模板。
-        </p>
-      </div>
-    </section>
-    <section>
-      <ModeGlyph mode="match" />
-      <div>
-        <h4>开房约战，支持观战</h4>
-        <p>
-          设置赛制、时限和猜测次数，分享房间码或邀请链接。先猜中者赢得本局，猜中可收录车手，不计积分与成就。
+          公平对战时，双方看到相同的筛选条件。也可以用自选题库挑选车手，保存为个人模板。设好赛制、时限和猜测次数，分享房间码或链接即可邀请好友。每局先猜中者获胜，猜中可收录车手，不计积分与成就。
         </p>
       </div>
     </section>
@@ -52,9 +43,6 @@ section {
   border-radius: var(--radius-card);
   background: var(--surface-muted);
   align-items: center;
-}
-section + section {
-  margin-top: 12px;
 }
 svg {
   width: 100%;

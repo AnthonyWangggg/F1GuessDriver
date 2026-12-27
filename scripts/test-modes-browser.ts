@@ -94,6 +94,7 @@ try {
   })
   await page.goto(origin, { waitUntil: 'networkidle' })
   const announcement = page.getByRole('dialog', { name: '更新公告' })
+  await expect(announcement.locator('section:has(h4)')).toHaveCount(1)
   await expect(announcement).toContainText('自选题库')
   await expect(announcement).toContainText('公平对战')
   for (const [width, theme] of [
