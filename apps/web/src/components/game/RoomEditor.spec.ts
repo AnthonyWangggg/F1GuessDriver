@@ -27,9 +27,41 @@ const catalog: RoomCatalog = {
   })),
 }
 describe('Room editor', () => {
+  it('defaults to rule-based play, requires five candidates per guess and never submits IDs', async () => {
+    const page = mount(RoomEditor, {
+      props: { catalog: { ...catalog, entries: catalog.entries.slice(0, 30) }, busy: false },
+    })
+    try {
+      const submit = page.get('.settings .primary')
+      expect(page.get('.modes button').attributes('aria-pressed')).toBe('true')
+      expect(page.find('.drivers').exists()).toBe(false)
+      expect(submit.attributes('disabled')).toBeDefined()
+      await page
+        .findAll('button')
+        .find((b) => b.text() === '6次')!
+        .trigger('click')
+      expect(submit.attributes('disabled')).toBeUndefined()
+      await submit.trigger('click')
+      const rules = page.emitted('submit')![0]![0]
+      expect(rules).toMatchObject({ fair: { preset: 'all' }, attempts: 6 })
+      expect(rules).not.toHaveProperty('pool')
+      await page.get('[aria-label="结束年份"]').setValue('1999')
+      expect(submit.attributes('disabled')).toBeDefined()
+      await page.get('.modes button:last-child').trigger('click')
+      expect(page.get<HTMLInputElement>('[aria-label="结束年份"]').element.value).toBe('')
+      await page.get('.modes button:first-child').trigger('click')
+      expect(page.get<HTMLInputElement>('[aria-label="结束年份"]').element.value).toBe('1999')
+      await page.get('[aria-label="结束年份"]').setValue('2001')
+      await page.get('[aria-label="起步最少"]').setValue('11')
+      expect(submit.attributes('disabled')).toBeDefined()
+    } finally {
+      page.unmount()
+    }
+  })
   it('supports concurrent country and team selections, exact years and selection beyond 25', async () => {
     const page = mount(RoomEditor, { props: { catalog, busy: false } })
     try {
+      await page.get('.modes button:last-child').trigger('click')
       const cards = () => page.findAll('.drivers label')
       const pickers = page.findAll('.theme-grid .race-select')
       const country = pickers[0]!,

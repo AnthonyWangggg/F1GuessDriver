@@ -5,7 +5,8 @@ import {
   encodeRoomPool,
   type RoomCatalog,
   type RoomCommand,
-  type RoomRules,
+  type SubmittedRules,
+  type FairFilters,
   type RoomView,
   type PublicDriver,
 } from '@f1/shared'
@@ -16,13 +17,43 @@ import DriverSearch from '../components/game/DriverSearch.vue'
 import GuessTable from '../components/game/GuessTable.vue'
 import { command, getCatalog, initRooms, listRooms } from '../services/rooms'
 import { ApiError } from '../services/api'
-import { driverName, englishName } from '../services/display'
+import { nationalityDisplay } from '../config/nationalities'
+import { driverName, englishName, constructorName } from '../services/display'
 const route = useRoute(),
   router = useRouter()
 const code = computed(() => String(route.params.code ?? '').toUpperCase())
 const room = ref<RoomView>(),
   catalog = ref<RoomCatalog>(),
   rooms = ref<Awaited<ReturnType<typeof listRooms>>>([])
+const modes = ['全部', '公平对战', '自选题库'] as const
+const mode = ref<(typeof modes)[number]>('全部')
+function scope(f: FairFilters) {
+  const parts = [{ all: '历史困难', normal: '普通', beginner: '新手' }[f.preset]]
+  if (f.country.length) parts.push(f.country.map((c) => nationalityDisplay(c).label).join('、'))
+  if (f.team.length)
+    parts.push(f.team.map((t) => constructorName(t, catalog.value?.teams[t] ?? t)).join('、'))
+  for (const [key, label] of [
+    ['years', '参赛年份'],
+    ['starts', '起步'],
+    ['wins', '分站冠军'],
+    ['titles', '世界冠军'],
+  ] as const) {
+    const [min, max] = f[key]
+    if (min !== null || max !== null)
+      parts.push(
+        label +
+          ' ' +
+          (max === null
+            ? '≥ ' + min
+            : min === null
+              ? '≤ ' + max
+              : min === max
+                ? min
+                : min + '–' + max),
+      )
+  }
+  return parts.join(' · ')
+}
 const search = ref(''),
   joinCode = ref(''),
   password = ref(''),
@@ -39,15 +70,12 @@ const host = computed(() => room.value?.role === 'host'),
 const filtered = computed(() =>
   rooms.value.filter(
     (r) =>
+      (mode.value === '全部' || !!r.fair === (mode.value === '公平对战')) &&
       (!available.value || (!r.occupied && !r.playing)) &&
       (r.name.toLowerCase().includes(search.value.trim().toLowerCase()) ||
         r.code.includes(search.value.trim().toUpperCase())),
   ),
 )
-const roster = computed(() => {
-  const ids = new Set(room.value?.rules.pool)
-  return catalog.value?.entries.filter((e) => ids.has(e.driver.id)) ?? []
-})
 const countdown = ref(0),
   idleTime = ref(0)
 const remaining = computed(() =>
@@ -202,9 +230,18 @@ async function editor() {
     busy.value = false
   }
 }
-function save(selection: RoomRules, password?: string) {
+function save(selection: SubmittedRules, password?: string) {
   if (!catalog.value) return
-  const rules = { ...selection, pool: encodeRoomPool(selection.pool, catalog.value) }
+  const rules =
+    'fair' in selection
+      ? selection
+      : {
+          ...selection,
+          pool:
+            typeof selection.pool === 'string'
+              ? selection.pool
+              : encodeRoomPool(selection.pool, catalog.value),
+        }
   const r = room.value
   if (r) void send({ action: 'edit', rules, code: r.code, password, revision: r.revision })
   else if (catalog.value)
@@ -326,7 +363,12 @@ onBeforeUnmount(() => {
             /><button class="button primary">前往房间</button>
           </form>
         </div>
-        <div class="tools">
+        <div class="tools lobby-filters">
+          <div class="mode-filters" role="group" aria-label="筛选题库模式">
+            <button v-for="m in modes" :key="m" :aria-pressed="mode === m" @click="mode = m">
+              {{ m }}
+            </button>
+          </div>
           <input
             type="search"
             maxlength="64"
@@ -341,11 +383,15 @@ onBeforeUnmount(() => {
               >{{ card.code }} · {{ card.locked ? '需要密码' : '免密' }} ·
               {{ card.playing ? '比赛中或已结算' : card.occupied ? '已满' : '等待加入' }}</small
             >
-            <h3>{{ card.name }}</h3>
+            <h3 class="tools">
+              <span class="mode-tag" :class="{ fair: card.fair }">{{
+                card.fair ? '公平对战' : '自选题库'
+              }}</span
+              >{{ card.name }}
+            </h3>
             <p>
-              {{ card.host }} · {{ card.poolName }} {{ card.size }} 人 ·
-              {{ card.bestOf ? 'BO' + card.bestOf : '无限' }} · {{ card.attempts }} 次 /
-              {{ card.seconds }} 秒
+              {{ card.host }} · {{ card.bestOf ? 'BO' + card.bestOf : '无限' }} ·
+              <span class="limits">{{ card.attempts }} 次 / {{ card.seconds }} 秒</span>
             </p>
             <small
               >席位 {{ card.occupied ? 2 : 1 }} / 2 ·
@@ -403,16 +449,14 @@ onBeforeUnmount(() => {
             {{ room.rules.spectators ? '允许观战' : '禁止观战' }}</span
           >
         </div>
-        <details>
-          <summary>
-            本房题库 · {{ room.rules.poolName }} · {{ room.rules.pool.length }} 位候选车手
-          </summary>
-          <div class="roster">
-            <span v-for="e in roster" :key="e.driver.id"
-              >{{ englishName(e.driver) }} · {{ driverName(e.driver) }}</span
-            >
-          </div>
-        </details>
+        <div class="tools room-scope">
+          <span class="mode-tag" :class="{ fair: room.rules.fair }">{{
+            room.rules.fair ? '公平对战' : '自选题库'
+          }}</span>
+          <p v-if="room.phase === 'waiting'">
+            {{ room.rules.fair ? scope(room.rules.fair) : '房主已指定候选车手，名单不公开。' }}
+          </p>
+        </div>
         <div class="scoreboard">
           <div v-for="(p, i) in [room.host, room.guest]" :key="i">
             <small>{{ i ? '挑战者' : '房主' }} · {{ room.colors[i]?.length }} 次猜测</small>
@@ -498,20 +542,24 @@ onBeforeUnmount(() => {
           <summary>观众 · {{ room.watchers.length }}</summary>
           <ul v-if="room.watchers.length" class="spectators">
             <li v-for="m in room.watchers" :key="m.id">
-              <img src="/spectator.png" alt="" width="32" height="32" />
+              <img src="/spectator.png" alt="" width="22" height="22" />
               <span>{{ m.name }}</span>
-              <button
-                v-if="host"
-                :aria-label="'移出观众 ' + m.name"
-                title="移出观众"
-                :disabled="busy"
-                @click="send({ action: 'kick', code, member: m.id })"
-              >
-                ×
-              </button>
             </li>
           </ul>
           <small v-else>暂无观众</small>
+          <details v-if="host && room.watchers.length" class="watch-admin">
+            <summary>管理观众</summary>
+            <div class="bar" v-for="m in room.watchers" :key="m.id">
+              <span>{{ m.name }}</span
+              ><button
+                :disabled="busy"
+                :aria-label="'移出观众 ' + m.name"
+                @click="send({ action: 'kick', code, member: m.id })"
+              >
+                移出
+              </button>
+            </div>
+          </details>
         </details>
       </section>
       <section v-if="room.phase === 'racing'" class="room-panel round-clock">
@@ -613,6 +661,10 @@ onBeforeUnmount(() => {
     <details class="room-panel">
       <summary>自定义房间规则</summary>
       <p>
+        公平对战向双方展示相同的抽题条件，候选人数至少为每局猜测次数的 5 倍。自选题库由房主指定至少
+        5 名车手，房主可能知道具体名单。
+      </p>
+      <p>
         双方猜同一位车手，可用全部合资格车手试探。先猜中得一分，投降判负。时间到或双方次数耗尽为平局，不计分。连续三次平局后进入决胜局，仍无人猜中则依次比较最佳匹配度、达到该匹配度所需次数、总匹配度和赛前随机顺位。
       </p>
       <p>
@@ -700,7 +752,46 @@ onBeforeUnmount(() => {
   padding: 9px 13px;
   min-height: 40px;
 }
-.rooms .room-panel .setting .tools button[aria-pressed='true'],
+.rooms .limits {
+  white-space: nowrap;
+}
+.rooms .mode-filters {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px;
+}
+.rooms .lobby-filters input[type='search'] {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.rooms .mode-tag {
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted-ink);
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1px solid var(--line);
+}
+.rooms .mode-tag.fair {
+  background: var(--surface-red);
+  color: var(--red-ink);
+  border-color: transparent;
+}
+.rooms .room-scope p {
+  flex: 1 1 220px;
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .rooms .mode-filters {
+    width: 100%;
+  }
+  .rooms .room-panel .mode-filters button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+}
+.rooms .room-panel :is(.modes, .trio, .tools, .mode-filters) button[aria-pressed='true'],
 .rooms .room-panel button:not(.button):hover {
   background: var(--surface-red);
   border-color: var(--red-ink);
@@ -770,13 +861,6 @@ onBeforeUnmount(() => {
   border-left: 4px solid var(--red-ink);
   background: var(--surface-muted);
 }
-.rooms .roster {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
-  max-height: 240px;
-  overflow: auto;
-}
 .rooms .duel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -796,11 +880,11 @@ onBeforeUnmount(() => {
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  gap: 9px;
-  padding: 5px 14px 5px 5px;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
   background: var(--surface-muted);
-  border-radius: 24px;
-  font-size: 14px;
+  border-radius: 16px;
+  font-size: 12px;
   font-weight: 700;
 }
 .rooms .spectators span {
@@ -810,14 +894,16 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   flex: none;
 }
-.rooms .room-panel .spectators li button {
-  min-height: 32px;
+.rooms .room-panel .watch-admin {
+  margin-top: 10px;
+  border: 0;
   padding: 0;
-  width: 32px;
-  font-size: 20px;
-  border-radius: 50%;
-  margin-right: -9px;
-  flex: none;
+  font-size: 13px;
+  color: var(--muted-ink);
+}
+.rooms .watch-admin .bar {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
 }
 .rooms .round-clock {
   padding-block: 14px;

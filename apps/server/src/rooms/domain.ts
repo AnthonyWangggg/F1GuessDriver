@@ -1,5 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { attributeKeys, type RoomRules, type RoomView, type PublicDriver } from '@f1/shared'
+import {
+  publicRoomRules,
+  attributeKeys,
+  type RoomRules,
+  type RoomView,
+  type PublicDriver,
+} from '@f1/shared'
 import { feedbackScore, tieBreak, type Slot } from '../bo3/domain.js'
 import { ApiError } from '../services/errors.js'
 
@@ -164,7 +170,8 @@ export function present(
     code,
     version,
     locked,
-    rules: r.rules,
+    rules:
+      self === 0 && r.phase === 'waiting' && !r.rules.fair ? r.rules : publicRoomRules(r.rules),
     revision: r.revision,
     now,
     idleUntil: r.idleUntil,

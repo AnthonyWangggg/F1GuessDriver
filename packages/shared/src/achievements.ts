@@ -26,6 +26,7 @@ export const garage = z.object({
       name: z.string(),
       nameZh: z.string().nullable(),
       year: z.number().nullable(),
+      nationalityCode: z.string().nullable(),
       collected: z.boolean(),
     }),
   ),

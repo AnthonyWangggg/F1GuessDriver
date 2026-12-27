@@ -7,10 +7,27 @@ const pool = z
 const code = z.string().regex(/^[A-F0-9]{8}$/)
 const password = z.string().max(64)
 const name = z.string().trim().min(1).max(40)
+
+const range = z
+  .tuple([z.int().nonnegative().nullable(), z.int().nonnegative().nullable()])
+  .refine(([min, max]) => min === null || max === null || min <= max)
+const choices = z.array(z.string().min(1).max(160)).refine((a) => new Set(a).size === a.length)
+export const fairFilters = z.strictObject({
+  preset: z.enum(['beginner', 'normal', 'all']),
+  country: choices,
+  team: choices,
+  years: range,
+  starts: range,
+  wins: range,
+  titles: range,
+})
+export type FairFilters = z.infer<typeof fairFilters>
+export const minimumFairPool = (attempts: number) => 5 * attempts
 export const roomRules = z.strictObject({
   name: z.string().trim().max(64),
   pool,
   poolName: name,
+  fair: fairFilters.optional(),
   bestOf: z
     .number()
     .int()
@@ -41,7 +58,13 @@ export const roomCatalog = z.strictObject({
     }),
   ),
   templates: z.array(
-    z.strictObject({ id: z.uuid(), name, version: z.string(), drivers: z.array(driverIdSchema) }),
+    z.strictObject({
+      id: z.uuid(),
+      name,
+      version: z.string(),
+      drivers: z.array(driverIdSchema),
+      fair: fairFilters.optional(),
+    }),
   ),
 })
 export type RoomCatalog = z.infer<typeof roomCatalog>
@@ -55,7 +78,27 @@ export function encodeRoomPool(ids: string[], catalog: RoomCatalog) {
     .join('')
 }
 const submittedPool = z.union([pool, z.string().regex(/^[01]+$/)])
-const submittedRules = roomRules.extend({ pool: submittedPool })
+
+export function fairCandidates(entries: RoomCatalog['entries'], f: FairFilters) {
+  const within = (n: number, [min, max]: FairFilters['years']) =>
+    (min === null || n >= min) && (max === null || n <= max)
+  return entries.filter(
+    (e) =>
+      (f.preset === 'all' || e[f.preset]) &&
+      (!f.country.length || f.country.includes(e.country)) &&
+      (!f.team.length || e.teams.some((t) => f.team.includes(t))) &&
+      (f.years.every((y) => y === null) || e.years.some((y) => within(y, f.years))) &&
+      within(e.starts, f.starts) &&
+      within(e.wins, f.wins) &&
+      within(e.titles, f.titles),
+  )
+}
+const submittedRules = z.union([
+  roomRules.omit({ fair: true }).extend({ pool: submittedPool }),
+  roomRules.omit({ pool: true, poolName: true }).required({ fair: true }),
+])
+export type SubmittedRules = z.infer<typeof submittedRules>
+
 export const roomCommand = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('create'),
@@ -67,7 +110,7 @@ export const roomCommand = z.discriminatedUnion('action', [
     action: z.literal('save'),
     id: z.uuid().optional(),
     name,
-    drivers: submittedPool,
+    drivers: z.union([submittedPool, z.strictObject({ fair: fairFilters })]),
     version: z.string(),
   }),
   z.strictObject({ action: z.literal('delete'), id: z.uuid() }),
@@ -90,9 +133,12 @@ export const roomCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.enum(['sync', 'leave', 'extend']), code }),
 ])
 export type RoomCommand = z.infer<typeof roomCommand>
-const card = roomRules.omit({ pool: true }).extend({
+const visibleRoomRules = roomRules.omit({ pool: true, poolName: true })
+export function publicRoomRules({ name, bestOf, attempts, seconds, spectators, fair }: RoomRules) {
+  return { name, bestOf, attempts, seconds, spectators, ...(fair ? { fair } : {}) }
+}
+const card = visibleRoomRules.extend({
   code,
-  size: z.number(),
   host: z.string(),
   locked: z.boolean(),
   occupied: z.boolean(),
@@ -108,7 +154,7 @@ export const roomView = z.strictObject({
   revision: z.number(),
   now: z.number(),
   idleUntil: z.number(),
-  rules: roomRules,
+  rules: roomRules.partial({ pool: true, poolName: true }),
   locked: z.boolean(),
   role: z.enum(['host', 'guest', 'watch']),
   host: member,

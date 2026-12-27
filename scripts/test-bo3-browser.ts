@@ -257,10 +257,13 @@ try {
   const lost = b.getByRole('dialog', { name: '本场落败' })
   await expect(won).toBeVisible()
   await expect(lost).toBeVisible()
-  await expect(won).toContainText('最终比分 2 : 0')
+  await expect(won.locator('.series-summary')).toContainText('最终比分 2 : 0')
+  await expect(lost.locator('.series-summary')).toContainText('积分 0')
   await expect(won).toContainText('积分 +3')
   await expect(lost).toContainText('积分 0')
   await expect(won.locator('.answer-profile')).toBeVisible()
+  if (process.env.V3_VISUAL_EVIDENCE)
+    await won.screenshot({ path: resolve(process.env.V3_VISUAL_EVIDENCE, 'series-result.png') })
   await expect(a.locator('main .answer-profile')).toHaveCount(0)
   let terminalReads = 0
   let navigations = 0

@@ -522,8 +522,15 @@ onBeforeUnmount(() => {
         @dismiss="dismissResult"
       >
         <p v-if="finished && store.error" role="alert">{{ store.error }}</p>
-        <p class="race-number">{{ finished ? '最终比分' : '当前比分' }} {{ score }}</p>
-        <p v-if="finished">{{ points }}</p>
+        <div v-if="finished" class="series-summary" aria-label="本场结算">
+          <div>
+            最终比分 <strong class="race-number">{{ score }}</strong>
+          </div>
+          <div class="series-points" :class="{ gain: (series.actualDelta ?? 0) > 0 }">
+            {{ points }}
+          </div>
+        </div>
+        <p v-else class="race-number">当前比分 {{ score }}</p>
         <AwardPanel mode="notice" v-if="finished" />
         <p v-if="round.answer && !profile">本局答案：{{ driverName(round.answer) }}</p>
         <p v-if="!finished">{{ seconds(round.resultUntil) }} 秒后进入下一局</p>
@@ -558,3 +565,37 @@ onBeforeUnmount(() => {
   </main>
   <AppFooter />
 </template>
+<style scoped>
+.series-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface-muted);
+  padding: 14px 18px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.series-summary .race-number {
+  font-size: clamp(21px, 4vw, 29px);
+  color: var(--ink);
+  vertical-align: middle;
+  margin-left: 8px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.series-points {
+  background: var(--surface);
+  padding: 7px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.series-points.gain {
+  color: var(--green-ink);
+}
+</style>

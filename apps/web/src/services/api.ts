@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   ROOM_CHANGED: '房间状态已更新，请确认后重试。',
   ROOM_FULL: '席位已满或当前不可加入。',
   ROOM_ALREADY_HOST: '你已有房间，请先返回原房间。',
+  ROOM_FAIR_SIZE: '公平对战的候选人数至少为每局猜测次数的 5 倍，请放宽筛选或减少次数。',
   ROOM_POOL: '题库或次数无效，请刷新后重新选择。',
   ROOM_TEMPLATE_NAME: '同名模板已存在。',
   MODES_DISABLED: '该模式暂未开放，请稍后再试。',

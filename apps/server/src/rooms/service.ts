@@ -7,7 +7,17 @@ import {
   driverCareerTimelines,
   type Database,
 } from '@f1/database'
-import { roomCatalog, roomLobby, type RoomCommand, type RoomRules } from '@f1/shared'
+import {
+  fairCandidates,
+  minimumFairPool,
+  type FairFilters,
+  type SubmittedRules,
+  publicRoomRules,
+  roomCatalog,
+  roomLobby,
+  type RoomCommand,
+  type RoomRules,
+} from '@f1/shared'
 import type { IdentityTx } from '../identity/access.js'
 import { hashPassword, verifyPassword } from '../identity/crypto.js'
 import { GameService, publicDriver } from '../services/games.js'
@@ -116,9 +126,9 @@ export class RoomService {
     )
     const templates = (
       await tx.execute(
-        sql`select id,name,dataset_version as version,drivers from room_templates where principal_id=${id} order by name`,
+        sql`select id,name,dataset_version as version,case when jsonb_typeof(drivers->0)='object' then '[]'::jsonb else drivers end as drivers, drivers->0->'fair' as fair from room_templates where principal_id=${id} order by name`,
       )
-    ).rows
+    ).rows.map(({ fair, ...t }) => (fair ? { ...t, fair } : t))
     return roomCatalog.parse({
       version: meta.version,
       templates,
@@ -147,12 +157,10 @@ export class RoomService {
     return roomLobby.parse(
       rows.flatMap(({ state: r, code, locked }) => {
         if (expired(r, now)) return []
-        const { pool, ...rules } = r.rules
         return [
           {
-            ...rules,
+            ...publicRoomRules(r.rules),
             code,
-            size: pool.length,
             host: r.host.name,
             locked,
             occupied: !!r.guest && now - r.guest.seen < lease,
@@ -163,6 +171,42 @@ export class RoomService {
         ]
       }),
     )
+  }
+
+  private async fairPool(
+    tx: IdentityTx,
+    id: string,
+    version: string,
+    f: FairFilters,
+    attempts: number,
+  ) {
+    const { entries } = await this.catalog(tx, id, version)
+    const countries = new Set(entries.map((e) => e.country)),
+      teams = new Set(entries.flatMap((e) => e.teams))
+    const last = Math.max(1950, ...entries.map((e) => e.years.at(-1) ?? 1950))
+    requireRoom(
+      f.country.every((c) => countries.has(c)) &&
+        f.team.every((t) => teams.has(t)) &&
+        f.years.every((y) => y === null || (y >= 1950 && y <= last)),
+      'ROOM_POOL',
+    )
+    const candidates = fairCandidates(entries, f)
+    requireRoom(candidates.length >= minimumFairPool(attempts), 'ROOM_FAIR_SIZE')
+    return candidates.map((e) => e.driver.id)
+  }
+  private async resolveRules(
+    tx: IdentityTx,
+    id: string,
+    version: string,
+    rules: SubmittedRules,
+  ): Promise<RoomRules> {
+    if ('fair' in rules)
+      return {
+        ...rules,
+        poolName: '公平对战',
+        pool: await this.fairPool(tx, id, version, rules.fair, rules.attempts),
+      }
+    return { ...rules, pool: await this.resolvePool(tx, version, rules.pool, rules.attempts) }
   }
   private async resolvePool(
     tx: IdentityTx,
@@ -209,7 +253,12 @@ export class RoomService {
       const current = await this.data.version(tx, this.version)
       requireRoom(current.version === b.version, 'ROOM_POOL')
       if (b.action === 'save') {
-        const ids = await this.resolvePool(tx, b.version, b.drivers)
+        // Legacy templates store IDs. A single tagged object stores a reusable filter without IDs.
+        let ids: string[] | { fair: FairFilters }[]
+        if (typeof b.drivers === 'object' && !Array.isArray(b.drivers)) {
+          await this.fairPool(tx, id, b.version, b.drivers.fair, 1)
+          ids = [b.drivers]
+        } else ids = await this.resolvePool(tx, b.version, b.drivers)
         const match = (
           await tx.execute(
             sql`select id from room_templates where principal_id=${id} and name=${b.name}`,
@@ -227,13 +276,13 @@ export class RoomService {
           )
         return { ok: true }
       }
-      const pool = await this.resolvePool(tx, b.version, b.rules.pool, b.rules.attempts)
+      const resolved = await this.resolveRules(tx, id, b.version, b.rules)
       await tx.execute(sql`delete from custom_rooms where expires_at<=clock_timestamp()`)
       const password = b.password ? await hashPassword(b.password) : null
       const code = randomBytes(4).toString('hex').toUpperCase()
       const now = await clock(tx),
         host = member(id, await displayName(tx, id), now)
-      const r = createRoom(this.named({ ...b.rules, pool }, host.name), host, now)
+      const r = createRoom(this.named(resolved, host.name), host, now)
       const inserted = await tx.execute(
         sql`insert into custom_rooms(code,host_id,dataset_version,password_hash,state,expires_at) values(${code},${id},${b.version},${password},${JSON.stringify(r)}::jsonb,${expiry(r)}) on conflict do nothing`,
       )
@@ -302,13 +351,7 @@ export class RoomService {
           break
         case 'edit':
           requireRoom(side === 0 && r.phase === 'waiting')
-          r.rules = this.named(
-            {
-              ...b.rules,
-              pool: await this.resolvePool(tx, version, b.rules.pool, b.rules.attempts),
-            },
-            r.host.name,
-          )
+          r.rules = this.named(await this.resolveRules(tx, id, version, b.rules), r.host.name)
           if (b.password !== undefined)
             password = b.password ? await hashPassword(b.password) : null
           if (!b.rules.spectators) r.watchers = []

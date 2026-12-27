@@ -457,6 +457,9 @@ try {
   await awards.getByRole('button', { name: '图鉴' }).press('Enter')
   await expect(awards.getByRole('heading', { name: /车手图鉴 · 3/ })).toBeVisible()
   const grid = awards.locator('.collection-grid')
+  await expect(grid.locator('.collection-nation').first()).toHaveText('GBR')
+  await expect(grid.locator('.collection-nation img').first()).toBeVisible()
+  await captureV3(page, 'driver-collection', grid)
   await expect(grid.locator('[lang=en]').first()).toBeVisible()
   await expect(grid.locator('[lang=zh-CN]').first()).toBeVisible()
   for (const [width, columns] of [
