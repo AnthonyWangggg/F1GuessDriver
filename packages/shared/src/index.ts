@@ -15,3 +15,4 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>
 export * from './bo3.js'
 
 export * from './readiness.js'
+export * from './rooms.js'

@@ -394,6 +394,9 @@ onBeforeUnmount(() => generation++)
             /></RouterLink> </template></RaceDialog
       ></template>
       <GuessTable
+        :key="game.id"
+        :game-id="game.id"
+        :timeline-source="daily ? 'daily' : undefined"
         :guesses="game.guesses"
         :constructors="constructors"
         :rules-version="game.rulesVersion"

@@ -24,8 +24,9 @@ describe('localized presentation with old API responses', () => {
       { constructorId: 'jolpica:constructor:ferrari', name: 'Ferrari', order: 1, parallel: true },
     ]
     const wrapper = mount(CareerTimeline, { props: { stages } })
-    expect(wrapper.text()).toContain('Ferrari（法拉利）')
-    expect(wrapper.find('strong').attributes('title')).toBe('Ferrari（法拉利）')
+    expect(wrapper.get('.team-name strong').text()).toBe('Ferrari')
+    expect(wrapper.get('.team-name small').text()).toBe('法拉利')
+    expect(wrapper.find('.team-name').attributes('title')).toBe('Ferrari（法拉利）')
     expect(wrapper.find('[data-constructor-id]').attributes('data-constructor-id')).toBe(
       stages[0]!.constructorId,
     )

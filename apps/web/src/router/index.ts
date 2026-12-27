@@ -7,6 +7,7 @@ export default createRouter({
     return savedPosition ?? (to.hash ? { el: to.hash, top: 24 } : { top: 0 })
   },
   routes: [
+    { path: '/rooms/:code?', component: () => import('../views/RoomsView.vue') },
     { path: '/bo3/:id?', component: () => import('../views/Bo3View.vue') },
     {
       path: '/play/:mode(quick|daily|match)',

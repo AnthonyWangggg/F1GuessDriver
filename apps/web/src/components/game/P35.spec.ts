@@ -45,3 +45,42 @@ it('renders an independent rail with n-1 connectors and no tail on the final nod
   expect(wrapper.get('[role=region]').attributes('tabindex')).toBe('0')
   wrapper.unmount()
 })
+
+it('shows bilingual stages in recorded order and scrolls with a mouse', async () => {
+  const wrapper = mount(CareerTimeline, {
+    props: {
+      responsive: true,
+      stages: ['mercedes', 'ferrari', 'mercedes'].map((id, i) => ({
+        constructorId: 'jolpica:constructor:' + id,
+        name: id === 'mercedes' ? 'Mercedes' : 'Ferrari',
+        order: i + 1,
+        parallel: false,
+      })),
+    },
+  })
+  expect(wrapper.findAll('.team-name strong').map((el) => el.text())).toEqual([
+    'Mercedes',
+    'Ferrari',
+    'Mercedes',
+  ])
+  expect(wrapper.get('.team-name small').text()).toBe('梅赛德斯')
+  const region = wrapper.get('[role=region]')
+  const el = region.element as HTMLElement
+  Object.defineProperties(el, {
+    scrollWidth: { value: 540 },
+    clientWidth: { value: 340 },
+    setPointerCapture: { value: vi.fn() },
+  })
+  function pointer(type: string, clientX: number) {
+    el.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', pointerId: 1, clientX }))
+  }
+  pointer('pointerdown', 200)
+  pointer('pointermove', 100)
+  expect(el.scrollLeft).toBe(100)
+  pointer('lostpointercapture', 100)
+  pointer('pointermove', 50)
+  expect(el.scrollLeft).toBe(100)
+  el.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }))
+  expect(el.scrollLeft).toBe(140)
+  wrapper.unmount()
+})

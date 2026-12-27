@@ -932,7 +932,7 @@ describe.skipIf(!input || !runtime)('Phase C real PostgreSQL modes and daily rew
         }
       const path = join(folder, 'meta', '_journal.json'),
         journal = JSON.parse(await readFile(path, 'utf8')) as { entries: unknown[] }
-      expect(journal.entries).toHaveLength(17)
+      expect(journal.entries).toHaveLength(18)
       await writeFile(path, JSON.stringify({ ...journal, entries: journal.entries.slice(0, 11) }))
       await migrate(upgraded.db, { migrationsFolder: folder, migrationsSchema: schema })
       for (const name of [

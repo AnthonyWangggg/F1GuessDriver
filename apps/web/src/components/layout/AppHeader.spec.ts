@@ -46,7 +46,7 @@ it('uses the server guest display name and opens rules without navigating', asyn
   const { wrapper, router } = await render()
   expect(wrapper.get('.brand').text()).toBe('Driver Guess')
   expect(wrapper.get('.brand').attributes('href')).toBe('/')
-  expect(wrapper.get('.brand svg').attributes('aria-hidden')).toBe('true')
+  expect(wrapper.get('.brand img').attributes('aria-hidden')).toBe('true')
   expect(wrapper.findAll('.nav-links > :not([data-theme-toggle])').map((el) => el.text())).toEqual([
     '发车区',
     '玩法说明',

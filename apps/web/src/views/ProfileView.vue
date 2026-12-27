@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
     <header class="page-heading">
       <div>
         <p class="eyebrow">DRIVER PROFILE</p>
-        <h1>{{ own ? '我的主页' : '用户主页' }}</h1>
+        <h1>{{ own ? '我的驾照' : '用户主页' }}</h1>
       </div>
     </header>
 

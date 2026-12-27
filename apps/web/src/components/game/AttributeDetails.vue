@@ -9,7 +9,7 @@ const props = defineProps<{
   timeline?: boolean
 }>()
 watch(
-  () => props.items,
+  () => [props.items, props.timeline, props.description],
   () => nextTick(place),
 )
 const emit = defineEmits<{ opened: [] }>()

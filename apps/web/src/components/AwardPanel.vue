@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nationalityDisplay } from '../config/nationalities'
 import RaceIcon from './common/RaceIcon.vue'
 import { ref, computed, watch, inject } from 'vue'
 import { awardBook, garage, saved } from '@f1/shared'
@@ -18,6 +19,11 @@ const tab = ref('全部'),
   message = ref(''),
   busy = ref(false)
 const groups = ['全部', '生涯', '精准', '每日', '竞技', '历史', '隐藏', '图鉴']
+const drivers = computed(
+  () =>
+    collection.value?.rows.map((d) => ({ ...d, nation: nationalityDisplay(d.nationalityCode) })) ??
+    [],
+)
 const unlocked = computed(() => book.value?.items.filter((a) => a.earned) ?? [])
 const fresh = computed(() => unlocked.value.filter((a) => a.fresh))
 const shown = computed(
@@ -125,7 +131,7 @@ async function save(next: string[], title: string | null) {
         </div>
         <div v-if="display?.length" class="medals">
           <figure v-for="a in display" :key="a.id">
-            <img :src="'/badges/' + a.id + '.svg'" alt="" />
+            <img :src="'/badges/' + a.id + '.png'" alt="" />
             <figcaption>{{ a.name }}</figcaption>
           </figure>
         </div>
@@ -165,17 +171,24 @@ async function save(next: string[], title: string | null) {
       <template v-if="collection"
         ><h2>车手图鉴 · {{ collection.collected }} / {{ collection.total }}</h2>
         <div class="grid collection-grid">
-          <article v-for="(d, i) in collection.rows" :key="i" :class="{ locked: !d.collected }">
-            <small
-              ><RaceIcon v-if="d.collected" name="check" />{{
-                d.collected ? '已收录' : '尚未收录'
-              }}
-              · 首秀 {{ d.year ?? '?' }}</small
-            >
-            <h3 lang="en" :style="{ '--letters': d.name.length }">{{ d.name }}</h3>
-            <p lang="zh-CN" :style="{ '--letters': d.nameZh?.length ?? 5 }">
+          <article v-for="(d, i) in drivers" :key="i" :class="{ locked: !d.collected }">
+            <div class="collection-meta">
+              <span class="collection-nation" :title="d.nation.label" :aria-label="d.nation.label"
+                ><img v-if="d.nation.flagSrc" :src="d.nation.flagSrc" alt="" />{{
+                  d.nation.code
+                }}</span
+              >
+              <small>首秀 {{ d.year ?? '?' }}</small>
+            </div>
+            <h3 lang="en">{{ d.name }}</h3>
+            <p lang="zh-CN">
               {{ d.nameZh ?? '暂无中文名' }}
             </p>
+            <small class="collection-state"
+              ><RaceIcon v-if="d.collected" name="check" />{{
+                d.collected ? '已收录' : '尚未收录'
+              }}</small
+            >
           </article>
         </div>
         <nav>
@@ -191,7 +204,7 @@ async function save(next: string[], title: string | null) {
       <article v-for="a in shown" :key="a.id" :class="{ locked: !a.earned }">
         <small>{{ a.tier }} · {{ a.ap }} AP</small>
         <img
-          :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.svg'"
+          :src="'/badges/' + (!a.earned && a.id.startsWith('S') ? 'lock' : a.id) + '.png'"
           alt=""
         />
         <h3>{{ a.name }}</h3>
@@ -353,27 +366,61 @@ async function save(next: string[], title: string | null) {
   grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
   gap: 14px;
 }
-.collection-grid article {
+.awards .collection-grid article {
   container-type: inline-size;
-  justify-content: center;
+  align-items: stretch;
+  text-align: left;
   gap: 4px;
-  padding: 16px 6px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.collection-meta,
+.collection-nation,
+.collection-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.collection-meta {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  flex-wrap: wrap;
+}
+.collection-meta small,
+.collection-state {
+  font-size: 11px;
+}
+.collection-nation {
+  letter-spacing: 0.04em;
+}
+.awards .collection-grid .collection-nation img {
+  width: 24px;
+  height: 17px;
+  aspect-ratio: auto;
+  object-fit: contain;
+  filter: none;
+  opacity: 1;
 }
 .collection-grid h3 {
-  font-size: clamp(10px, calc(168cqi / var(--letters)), 15px);
+  font-size: clamp(14px, 10cqi, 17px);
   font-family: Arial, sans-serif;
   font-weight: 700;
-  line-height: 1.35;
-  text-wrap: balance;
+  line-height: 1.25;
 }
 .collection-grid p {
   color: var(--muted-ink);
-  font-size: clamp(9px, calc(100cqi / var(--letters)), 14px);
-  letter-spacing: min(0px, calc(100cqi / var(--letters) - 1em));
+  font-size: 13px;
+  line-height: 1.45;
   font-weight: 600;
 }
-.collection-grid small {
-  margin-bottom: 6px;
+.collection-state {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.awards .collection-grid article:not(.locked) .collection-state {
+  color: var(--green-ink);
 }
 @container (min-width: 380px) {
   .collection-grid {

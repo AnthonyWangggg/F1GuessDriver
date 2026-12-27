@@ -465,7 +465,8 @@ export class GameService {
     )
   }
 
-  private async career(
+  /** Caller must first authorize the guessed driver or revealed answer in this snapshot. */
+  async career(
     reader: Reader,
     session: Pick<Session, 'id' | 'datasetVersion'>,
     driverId: string,

@@ -436,6 +436,9 @@ onBeforeUnmount(() => {
             </button>
           </form>
           <GuessTable
+            :key="round.id"
+            :game-id="round.id"
+            :timeline-source="{ seriesId: series.id }"
             :guesses="round.self.guesses"
             :constructors="constructors"
             rules-version="v3"
@@ -519,8 +522,15 @@ onBeforeUnmount(() => {
         @dismiss="dismissResult"
       >
         <p v-if="finished && store.error" role="alert">{{ store.error }}</p>
-        <p class="race-number">{{ finished ? '最终比分' : '当前比分' }} {{ score }}</p>
-        <p v-if="finished">{{ points }}</p>
+        <div v-if="finished" class="series-summary" aria-label="本场结算">
+          <div>
+            最终比分 <strong class="race-number">{{ score }}</strong>
+          </div>
+          <div class="series-points" :class="{ gain: (series.actualDelta ?? 0) > 0 }">
+            {{ points }}
+          </div>
+        </div>
+        <p v-else class="race-number">当前比分 {{ score }}</p>
         <AwardPanel mode="notice" v-if="finished" />
         <p v-if="round.answer && !profile">本局答案：{{ driverName(round.answer) }}</p>
         <p v-if="!finished">{{ seconds(round.resultUntil) }} 秒后进入下一局</p>

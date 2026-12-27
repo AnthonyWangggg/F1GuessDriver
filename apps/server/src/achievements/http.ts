@@ -150,9 +150,10 @@ export function registerAchievements(
           given: string
           family: string
           zh: string | null
+          nationality: string | null
           year: number | null
           collected: boolean
-        }>(sql`select d.id,d.given_name as given,d.family_name as family,d.display_name_zh as zh,s.debut_year as year,c.driver_id is not null as collected,
+        }>(sql`select d.id,d.given_name as given,d.family_name as family,d.display_name_zh as zh,s.nationality_code as nationality,s.debut_year as year,c.driver_id is not null as collected,
  count(*) over()::int as total,count(c.driver_id) over()::int as count from driver_stats s join drivers d on d.id=s.driver_id left join driver_collection c on c.driver_id=s.driver_id and c.principal_id=${id}
  where s.eligible and s.dataset_version=coalesce(${version ?? null}::text,(select version from dataset_versions where rules_version='v3' and validation_status='valid' order by stats_as_of desc,created_at desc limit 1))
  order by collected desc,d.family_name,d.id limit 24 offset ${(page - 1) * 24}`)
@@ -160,7 +161,7 @@ export function registerAchievements(
       return garage.parse({
         total: rows[0]?.total ?? 0,
         collected: rows[0]?.count ?? 0,
-        rows: rows.map(({ id, given, family, zh, year, collected }) => {
+        rows: rows.map(({ id, given, family, zh, nationality, year, collected }) => {
           const entry = DRIVER_LOCALIZATIONS[id]
           const english = entry?.englishName
           return {
@@ -168,6 +169,7 @@ export function registerAchievements(
               .filter(Boolean)
               .join(' '),
             nameZh: entry?.name ?? zh,
+            nationalityCode: nationality,
             year,
             collected,
           }

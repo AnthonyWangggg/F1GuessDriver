@@ -94,8 +94,9 @@ try {
   })
   await page.goto(origin, { waitUntil: 'networkidle' })
   const announcement = page.getByRole('dialog', { name: '更新公告' })
-  await expect(announcement).toContainText('车手图鉴')
-  await expect(announcement).toContainText('新秀')
+  await expect(announcement.locator('section:has(h4)')).toHaveCount(1)
+  await expect(announcement).toContainText('自选题库')
+  await expect(announcement).toContainText('公平对战')
   for (const [width, theme] of [
     [375, 'light'],
     [1280, 'dark'],
@@ -110,8 +111,8 @@ try {
       path: 'local-private/verification/notice-' + theme + '.png',
     })
   }
-  await announcement.getByRole('link', { name: '前往奖杯室' }).click()
-  await expect(page.getByRole('heading', { name: '奖杯室', exact: true })).toBeVisible()
+  await announcement.getByRole('link', { name: '进入游戏大厅' }).click()
+  await expect(page.getByRole('heading', { name: '自定义游戏', exact: true })).toBeVisible()
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(origin)
   await expect(announcement).toHaveCount(0)
@@ -129,11 +130,9 @@ try {
   await expect(announcement).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(announcement).toHaveCount(0)
-  checks.push(
-    'release notes on new revision, trophy navigation, persistence and keyboard dismissal',
-  )
+  checks.push('release notes on new revision, room navigation, persistence and keyboard dismissal')
   checks.push('new anonymous mode session and persistent cookie after reload')
-  for (const name of ['每日一题', '快速游戏', '随机匹配'])
+  for (const name of ['每日一题', '快速游戏', '随机匹配', '自定义游戏'])
     await expect(
       page
         .getByRole('link', { name: new RegExp(name) })
@@ -217,6 +216,12 @@ try {
   await page.unroute('**/api/v3/quick/games/*/guess')
   await page.reload()
   await expect(page.getByText(/已使用 1 \/ 12 次/)).toBeVisible()
+  await page.locator('.guess-row .attribute-details-trigger').first().click()
+  await expect(
+    page.locator('.attribute-popover .career-timeline .team-name strong').first(),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.attribute-popover')).toHaveCount(0)
   await captureV3(page, 'quick', page.getByRole('combobox'))
   checks.push(
     'historical quick twelve attempts, keyboard selection, lost-response idempotent retry and refresh',
@@ -268,7 +273,12 @@ try {
     await input.press('Enter')
     await target.getByRole('button', { name: '提交猜测', exact: true }).click()
   }
-  for (const query of ['gamma', 'beta', '塞纳']) {
+  const firstQuery = (
+    await admin.db.execute<{ family_name: string }>(
+      sql`select family_name from drivers where external_id in ('identity_gamma','identity_modern0') order by external_id limit 1`,
+    )
+  ).rows[0]!.family_name
+  for (const query of [firstQuery, 'beta', '塞纳']) {
     await chooseAndSubmit(query)
     await expect(page.getByRole('button', { name: '提交猜测', exact: true })).toBeDisabled()
   }
@@ -318,6 +328,9 @@ try {
       ).rows[0]!.id
     const answerPath = origin + '/api/v3/daily/entries/' + id + '/answer-profile'
     expect((await page.request.get(answerPath)).status()).toBe(409)
+    const careerPath =
+      origin + '/api/v3/daily/entries/' + id + '/timeline?driverId=' + encodeURIComponent(answer)
+    expect((await page.request.get(careerPath)).status()).toBe(404)
     const guessPath = origin + '/api/v3/daily/entries/' + id + '/guess'
     const settled = page.waitForResponse((response) => response.url() === guessPath)
     await chooseAndSubmit(
@@ -343,6 +356,7 @@ try {
     const profile = await page.request.get(answerPath)
     expect(profile.status()).toBe(200)
     expect((await profile.json()).driver.id).toBe(answer)
+    expect((await page.request.get(careerPath)).status()).toBe(200)
     completedDaily = answerPath
     if (name === '新手模式') {
       const toast = page.locator('.award-toast')
@@ -424,7 +438,7 @@ try {
     const me = result.rows.find(
       (row: { principalId: string }) => row.principalId === profile.person.principalId,
     )
-    expect(me.badges.map((b: { id: string }) => '/badges/' + b.id + '.svg')).toEqual(selected)
+    expect(me.badges.map((b: { id: string }) => '/badges/' + b.id + '.png')).toEqual(selected)
   }
   await awards.getByRole('button', { name: '卸下称号 · 新秀' }).click()
   await expect(awards.getByRole('button', { name: '佩戴称号 · 新秀' })).toBeVisible()
@@ -442,6 +456,9 @@ try {
   await awards.getByRole('button', { name: '图鉴' }).press('Enter')
   await expect(awards.getByRole('heading', { name: /车手图鉴 · 3/ })).toBeVisible()
   const grid = awards.locator('.collection-grid')
+  await expect(grid.locator('.collection-nation').first()).toHaveText('GBR')
+  await expect(grid.locator('.collection-nation img').first()).toBeVisible()
+  await captureV3(page, 'driver-collection', grid)
   await expect(grid.locator('[lang=en]').first()).toBeVisible()
   await expect(grid.locator('[lang=zh-CN]').first()).toBeVisible()
   for (const [width, columns] of [
@@ -595,6 +612,7 @@ try {
   await expect(page.getByRole('combobox')).toBeVisible()
   await page.goto(origin + '/leaderboards')
   await expect(page.getByRole('table', { name: '总积分排名' })).toContainText('3')
+  await expect(page.getByRole('columnheader', { name: '结算次数' })).toHaveCount(0)
   await expect(page.locator('tbody tr').first().locator('td').first()).toHaveText('P1')
   await expect(page.locator('tbody tr').first()).toHaveAttribute('data-rank', '1')
   await expect(page.locator('tr[data-self="true"] .rank-badges img')).toHaveAttribute(

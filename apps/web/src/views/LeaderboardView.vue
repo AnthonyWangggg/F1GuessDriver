@@ -109,7 +109,6 @@ onBeforeUnmount(() => generation++)
                 <th>用户</th>
                 <th>展示成就</th>
                 <th>{{ kind === 'total' ? '总积分' : '实际变化' }}</th>
-                <th>结算次数</th>
               </tr>
             </thead>
             <tbody>
@@ -130,7 +129,7 @@ onBeforeUnmount(() => generation++)
                     <img
                       v-for="badge in row.badges"
                       :key="badge.id"
-                      :src="'/badges/' + badge.id + '.svg'"
+                      :src="'/badges/' + badge.id + '.png'"
                       :alt="badge.name"
                       :title="badge.name"
                       width="36"
@@ -140,7 +139,6 @@ onBeforeUnmount(() => generation++)
                   <span v-else aria-label="未展示成就">—</span>
                 </td>
                 <td>{{ row.score }}</td>
-                <td>{{ row.eventCount }}</td>
               </tr>
             </tbody>
           </table>

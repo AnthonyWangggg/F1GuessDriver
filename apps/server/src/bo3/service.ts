@@ -770,6 +770,53 @@ export class Bo3Service {
         : {}),
     })
   }
+  async queueCounts(tx: IdentityTx) {
+    const now = await this.clock(tx)
+    const rows = await tx
+      .select({
+        level: bo3Queue.difficulty,
+        total: sql<number>`count(distinct ${bo3Queue.principalId})::int`,
+      })
+      .from(bo3Queue)
+      .where(
+        and(
+          eq(bo3Queue.status, 'queued'),
+          sql`${bo3Queue.expiresAt} > ${now}`,
+          sql`NOT EXISTS(SELECT 1 FROM bo3_memberships WHERE principal_id=${bo3Queue.principalId})`,
+        ),
+      )
+      .groupBy(bo3Queue.difficulty)
+    const counts = { beginner: 0, normal: 0, historical: 0 }
+    for (const row of rows) counts[row.level] = row.total
+    return counts
+  }
+  async guessedTimeline(
+    tx: IdentityTx,
+    principal: string,
+    id: string,
+    roundId: string,
+    driverId: string,
+  ) {
+    const [guess] = await tx
+      .select({ datasetVersion: bo3Guesses.datasetVersion })
+      .from(bo3Guesses)
+      .innerJoin(bo3Rounds, eq(bo3Rounds.id, bo3Guesses.roundId))
+      .where(
+        and(
+          eq(bo3Rounds.seriesId, id),
+          eq(bo3Guesses.roundId, roundId),
+          eq(bo3Guesses.principalId, principal),
+          eq(bo3Guesses.driverId, driverId),
+        ),
+      )
+    if (!guess) throw new ApiError(404, 'DRIVER_NOT_FOUND', 'Guess unavailable')
+    return this.data.career(
+      tx,
+      { id: roundId, datasetVersion: guess.datasetVersion },
+      driverId,
+      false,
+    )
+  }
   async profile(tx: IdentityTx, principal: string, id: string, roundId: string) {
     const s = await this.load(tx, id, principal),
       r = (

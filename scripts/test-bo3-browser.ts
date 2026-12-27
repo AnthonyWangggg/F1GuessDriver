@@ -9,6 +9,7 @@ import { buildApp } from '../apps/server/src/app.js'
 import { Bo3Service } from '../apps/server/src/bo3/service.js'
 import { IdentityCipher, secret } from '../apps/server/src/identity/crypto.js'
 import { POINTS_RULE_SUMMARY, type Bo3Series } from '@f1/shared'
+import { checkRooms } from './lib/test-rooms.js'
 import { captureV3 } from './lib/v3-visual.js'
 const input = process.env.BO3_BROWSER_DATABASE_URL ?? process.env.BO3_TEST_DATABASE_URL,
   runtime = process.env.BO3_BROWSER_RUNTIME_URL ?? process.env.BO3_TEST_RUNTIME_URL
@@ -122,6 +123,10 @@ try {
     channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge',
     headless: true,
   })
+  await checkRooms(browser, admin.db, origin)
+  checks.push(
+    'custom room configuration, private templates, password, spectator limits, duplicate and simultaneous guesses, collection, host navigation',
+  )
   const ca = await browser.newContext({ viewport: { width: 1280, height: 900 } }),
     cb = await browser.newContext({ viewport: { width: 375, height: 812 } }),
     a = await ca.newPage(),
@@ -145,6 +150,8 @@ try {
   )
   await b.goto(origin + '/play/match')
   await b.getByRole('button', { name: '知道了', exact: true }).click()
+  await expect(b.locator('.queue-count dd')).toHaveText(['0 人', '1 人', '0 人'])
+  await captureV3(b, 'match-counts', b.getByRole('radiogroup'))
   await b.getByRole('radio', { name: /普通/ }).check()
   await b
     .locator('.difficulty-card')
@@ -184,6 +191,24 @@ try {
   await expect.poll(async () => (await view(a, id)).round.self.attemptsUsed).toBe(1)
   await a.reload()
   await expect(a.getByRole('heading', { name: '本人 · 1 / 8 次' })).toBeVisible()
+  expect(await (await b.request.get(origin + '/api/v3/bo3/queue-counts')).json()).toEqual({
+    beginner: 0,
+    normal: 0,
+    historical: 0,
+  })
+  const selfRound = (await view(a, id)).round
+  const timelinePath =
+    origin +
+    '/api/v3/bo3/series/' +
+    id +
+    '/rounds/' +
+    selfRound.id +
+    '/timeline?driverId=' +
+    encodeURIComponent(selfRound.self.guesses[0]!.driver.id)
+  expect((await b.request.get(timelinePath)).status()).toBe(404)
+  const timeline = await a.request.get(timelinePath)
+  expect(timeline.status()).toBe(200)
+  expect(await timeline.text()).not.toMatch(/startYear|endYear/)
   const opponent = await view(b, id)
   expect(opponent.round.answer).toBeUndefined()
   expect(opponent.round.opponent.guesses).toHaveLength(1)
@@ -232,10 +257,13 @@ try {
   const lost = b.getByRole('dialog', { name: '本场落败' })
   await expect(won).toBeVisible()
   await expect(lost).toBeVisible()
-  await expect(won).toContainText('最终比分 2 : 0')
+  await expect(won.locator('.series-summary')).toContainText('最终比分 2 : 0')
+  await expect(lost.locator('.series-summary')).toContainText('积分 0')
   await expect(won).toContainText('积分 +3')
   await expect(lost).toContainText('积分 0')
   await expect(won.locator('.answer-profile')).toBeVisible()
+  if (process.env.V3_VISUAL_EVIDENCE)
+    await won.screenshot({ path: resolve(process.env.V3_VISUAL_EVIDENCE, 'series-result.png') })
   await expect(a.locator('main .answer-profile')).toHaveCount(0)
   let terminalReads = 0
   let navigations = 0

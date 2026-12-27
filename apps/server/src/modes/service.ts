@@ -347,6 +347,16 @@ export class ModesService {
     )[0]!
     return { row, challenge }
   }
+  async dailyTimeline(tx: IdentityTx, who: ModeIdentity, id: string, driverId: string) {
+    const { challenge } = await this.entry(tx, who, id)
+    const [guess] = await tx
+      .select({ id: dailyV2Guesses.driverId })
+      .from(dailyV2Guesses)
+      .where(and(eq(dailyV2Guesses.entryId, id), eq(dailyV2Guesses.driverId, driverId)))
+    if (!guess || challenge.rulesVersion !== 'v3')
+      throw new ApiError(404, 'DRIVER_NOT_FOUND', 'Guess unavailable')
+    return this.data.career(tx, { id, datasetVersion: challenge.datasetVersion }, driverId, false)
+  }
   async dailyAnswerProfile(tx: IdentityTx, who: ModeIdentity, id: string) {
     const { row, challenge } = await this.entry(tx, who, id)
     if (row.status === 'playing')

@@ -65,14 +65,13 @@ onMounted(() => {
     <section id="grid" class="start-grid launch-grid" aria-labelledby="modes-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">THREE WAYS TO RACE</p>
+          <p class="eyebrow">CHOOSE YOUR RACE</p>
           <h2 id="modes-title">选择你的挑战</h2>
         </div>
-        <span class="section-note">同一份热爱，三种发车方式。</span>
       </div>
       <div class="mode-grid">
         <RouterLink
-          v-for="item in [
+          v-for="(item, index) in [
             {
               id: 'daily',
               name: '每日一题',
@@ -91,14 +90,18 @@ onMounted(() => {
               description: '同难度 BO3 对决。先拿两胜，争取整场 +3 积分。',
               available: modes.capabilities?.matching,
             },
+            {
+              id: 'rooms',
+              name: '自定义游戏',
+              description: '自选题库和赛制，邀请好友一对一较量，或进入大厅观战。',
+              available: true,
+            },
           ] as const"
           :key="item.id"
           class="mode-entry"
           :data-mode="item.id"
-          :to="'/play/' + item.id"
-          ><b aria-hidden="true" class="mode-index">{{
-            item.id === 'daily' ? '01' : item.id === 'quick' ? '02' : '03'
-          }}</b
+          :to="item.id === 'rooms' ? '/rooms' : '/play/' + item.id"
+          ><b aria-hidden="true" class="mode-index">{{ '0' + (index + 1) }}</b
           ><ModeGlyph class="mode-icon" :mode="item.id" /><span
             class="status-badge"
             :data-tone="item.available ? 'success' : 'warning'"
@@ -109,7 +112,7 @@ onMounted(() => {
           <h3>{{ item.name }}</h3>
           <p>{{ item.description }}</p>
           <span class="entry-action"
-            >{{ item.available ? '选择难度' : '查看开放状态'
+            >{{ item.id === 'rooms' ? '进入大厅' : item.available ? '选择难度' : '查看开放状态'
             }}<span aria-hidden="true"><RaceIcon name="diagonal" /></span></span
         ></RouterLink>
       </div>

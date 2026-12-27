@@ -44,8 +44,8 @@ progress,
   box-shadow: var(--focus-ring) !important;
 }
 a:not(.button):not(.mode-card):not(.brand):not(.mode-entry):hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  color: var(--red-ink);
+  text-decoration: none;
 }
 .app-header {
   background: var(--surface);
@@ -96,8 +96,7 @@ a:not(.button):not(.mode-card):not(.brand):not(.mode-entry):hover {
   flex-wrap: wrap;
 }
 .app-footer a.source-link {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 .eyebrow,
 .section-heading .eyebrow,
@@ -283,8 +282,7 @@ label {
 .inline-links a,
 .points-controls > a {
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 .section-heading {
   align-items: center;
@@ -509,8 +507,7 @@ label {
 }
 .points-table td a {
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 .points-table tr[data-self='true'] {
@@ -1170,8 +1167,7 @@ dialog::backdrop {
   margin-block: 24px;
 }
 .app-footer a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 .mode-search-sticky form {
   display: flex;
