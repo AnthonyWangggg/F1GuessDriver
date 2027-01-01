@@ -27,6 +27,8 @@ import { ApiError } from '../services/errors.js'
 import { ModesService, type ModeIdentity, type ModeClock } from './service.js'
 import type { IdentityTx } from '../identity/access.js'
 import { history } from '../points/queries.js'
+import { CareerGames } from './career.js'
+import { createGameSchema, submitGuessSchema } from '@f1/shared'
 
 const sessionRoute = '/api/v3/modes/session'
 const diagnosticRelease = 'driverguess3-20261110-main+mode-session-diag.1'
@@ -222,6 +224,26 @@ export function registerModes(
   const id = (request: FastifyRequest) =>
     parseRequest(z.object({ id: z.uuid() }).strict(), request.params).id
   const empty = z.object({}).strict()
+  const career = db ? new CareerGames(db, options.version, options.chooseIndex) : undefined
+  const path = '/api/v3/quick/career'
+  app.post(path, (request) => {
+    const { difficulty } = parseRequest(createGameSchema, request.body)
+    return run(request, 'quick', true, (tx, who) => career!.create(tx, who.id, difficulty))
+  })
+  app.get(path + '/:id', (request) => {
+    parseRequest(empty, request.query)
+    return run(request, 'quick', false, (tx, who) => career!.game(tx, who.id, id(request)))
+  })
+  app.post(path + '/:id/guess', (request) => {
+    const body = parseRequest(submitGuessSchema, request.body)
+    return run(request, 'quick', true, (tx, who) => career!.game(tx, who.id, id(request), body))
+  })
+  app.post(path + '/:id/reveal', (request) => {
+    parseRequest(empty, request.body)
+    return run(request, 'quick', true, (tx, who) =>
+      career!.game(tx, who.id, id(request), { reveal: true }),
+    )
+  })
   app.get('/api/v3/quick/options', (request) => {
     parseRequest(empty, request.query)
     if (!options.quick) throw new ApiError(503, 'MODES_DISABLED', 'Quick disabled')

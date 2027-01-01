@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   answerProfileSchema,
+  careerStateSchema,
+  type Difficulty,
   modesCapabilitiesSchema,
   modesSessionSchema,
   catalogSchema,
@@ -31,6 +33,19 @@ async function write<T>(mode: 'quick' | 'daily', path: string, body: object, sch
   })
 }
 export const modesApi = {
+  careerStart: (difficulty: Difficulty) =>
+    write('quick', 'quick/career', { difficulty }, careerStateSchema),
+  careerGet: (id: string) =>
+    request('/v3/quick/career/' + encodeURIComponent(id), careerStateSchema),
+  careerGuess: (id: string, driverId: string) =>
+    write(
+      'quick',
+      'quick/career/' + encodeURIComponent(id) + '/guess',
+      { driverId },
+      careerStateSchema,
+    ),
+  careerReveal: (id: string) =>
+    write('quick', 'quick/career/' + encodeURIComponent(id) + '/reveal', {}, careerStateSchema),
   capabilities: () => request('/v3/modes/capabilities', modesCapabilitiesSchema),
   active: () => request('/v3/quick/active', quickActiveSchema),
   history: (page = 1) =>

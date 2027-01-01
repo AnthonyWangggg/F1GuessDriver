@@ -127,6 +127,13 @@
       "when": 1798280000000,
       "tag": "0017_custom_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0018_career_path",
+      "breakpoints": true
     }
   ]
 }

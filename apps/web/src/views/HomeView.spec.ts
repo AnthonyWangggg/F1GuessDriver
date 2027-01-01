@@ -25,6 +25,7 @@ describe('Driver Guess 3.0 home', () => {
       routes: [
         { path: '/', component: HomeView },
         { path: '/rooms', component: { template: '<div />' } },
+        { path: '/career', component: { template: '<div />' } },
         { path: '/play/:mode', component: { template: '<div />' } },
       ],
     })
@@ -37,6 +38,7 @@ describe('Driver Guess 3.0 home', () => {
     expect(wrapper.get('h1').text()).toContain('每一位车手')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('主导航')
     expect(wrapper.text()).toContain(String(options.eligibleDrivers))
+    expect(wrapper.get('a[href="/career"]').text()).toContain('生涯轨迹')
     expect(wrapper.findAll('[data-mode]').map((link) => link.attributes('href'))).toEqual([
       '/play/daily',
       '/play/quick',

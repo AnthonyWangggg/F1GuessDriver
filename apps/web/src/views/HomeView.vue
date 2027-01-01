@@ -116,6 +116,20 @@ onMounted(() => {
             }}<span aria-hidden="true"><RaceIcon name="diagonal" /></span></span
         ></RouterLink>
       </div>
+      <RouterLink to="/career" class="career-entry">
+        <div>
+          <p class="eyebrow">CAREER PATH</p>
+          <h3>生涯轨迹</h3>
+        </div>
+        <span>根据完整车队顺序猜车手，每次猜错解锁一条线索。</span>
+        <span class="career-preview" aria-hidden="true">
+          <template v-for="(team, i) in ['mclaren', 'mercedes', 'ferrari']" :key="team">
+            <RaceIcon v-if="i" name="right" />
+            <img :src="'/career-marks/' + team + '.svg'" alt="" />
+          </template>
+        </span>
+        <strong>选择难度 <RaceIcon name="diagonal" /></strong>
+      </RouterLink>
     </section>
     <section id="rules" class="rules-section" aria-labelledby="rules-title">
       <div class="section-heading">
@@ -152,3 +166,63 @@ onMounted(() => {
   </main>
   <AppFooter :date="options?.statsAsOf" />
 </template>
+<style scoped>
+.career-entry {
+  margin-top: 20px;
+  border: var(--stroke-control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.career-entry:hover {
+  border-color: var(--racing-red);
+}
+.career-entry h3 {
+  font-size: 23px;
+  margin: 4px 0 0;
+}
+.career-entry > span {
+  color: var(--muted-ink);
+}
+.career-entry strong,
+.career-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.career-entry strong {
+  color: var(--red-ink);
+  margin-left: auto;
+}
+.career-preview img {
+  width: 54px;
+  height: 38px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  object-fit: contain;
+}
+@media (max-width: 650px) {
+  .career-entry {
+    padding: 18px;
+    gap: 12px;
+  }
+  .career-preview {
+    gap: 3px;
+  }
+  .career-preview img {
+    width: 39px;
+    height: 32px;
+  }
+  .career-entry strong {
+    font-size: 14px;
+  }
+}
+</style>
