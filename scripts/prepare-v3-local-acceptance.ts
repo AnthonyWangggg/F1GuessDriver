@@ -57,7 +57,7 @@ try {
       } finally {
         await migration.close()
       }
-      assert.equal((await admin.query('SELECT * FROM drizzle.__drizzle_migrations')).rowCount, 18)
+      assert.equal((await admin.query('SELECT * FROM drizzle.__drizzle_migrations')).rowCount, 19)
       await admin.query(`GRANT SELECT ON drivers,driver_aliases,constructors,constructor_aliases,
         driver_stats,dataset_versions,driver_career_timelines TO ${runtime};
         GRANT SELECT, INSERT, UPDATE ON game_sessions TO ${runtime};
@@ -153,7 +153,7 @@ try {
         await assert.rejects(app.query(denied), { code: '42501' })
       environment[fixture.toUpperCase() + '_BROWSER_DATABASE_URL'] = url('local_admin')
       environment[fixture.toUpperCase() + '_BROWSER_RUNTIME_URL'] = url(runtime)
-      console.info(JSON.stringify({ fixture, migrations: 18, ...acl, forbiddenStatements: 3 }))
+      console.info(JSON.stringify({ fixture, migrations: 19, ...acl, forbiddenStatements: 3 }))
     } finally {
       await Promise.all([app.end(), admin.end()])
     }

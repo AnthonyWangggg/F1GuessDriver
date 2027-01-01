@@ -7,6 +7,7 @@ export default createRouter({
     return savedPosition ?? (to.hash ? { el: to.hash, top: 24 } : { top: 0 })
   },
   routes: [
+    { path: '/career/:id?', component: () => import('../views/CareerView.vue') },
     { path: '/rooms/:code?', component: () => import('../views/RoomsView.vue') },
     { path: '/bo3/:id?', component: () => import('../views/Bo3View.vue') },
     {

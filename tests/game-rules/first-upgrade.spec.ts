@@ -47,7 +47,7 @@ export function planFixture() {
     },
     migrations: {
       journalSha: h,
-      hashes: Array<string>(18).fill(h),
+      hashes: Array<string>(19).fill(h),
       beforeCount: 9,
       beforeCatalog: h,
       afterCatalog: h,
@@ -270,9 +270,10 @@ describe('T2 first-upgrade authorization and complete maintenance freeze', () =>
     p.backup.catalogSha = 'b'.repeat(64)
     expect(() => verifyBackupReceipt(body, p)).toThrow()
   })
-  it('loads the 18 real frozen migration files in order', async () => {
+  it('loads the 19 real frozen migration files in order', async () => {
     const b = await migrationBundle('packages/database/migrations')
-    expect(b.migrations).toHaveLength(18)
+    expect(b.migrations).toHaveLength(19)
+    expect(b.migrations[18]?.tag).toBe('0018_career_path')
     expect(b.migrations[13]?.tag).toBe('0013_bo3_points_eligibility')
   })
   it('blocks writes AND side-effecting GET/bootstrap before DB/session hooks, even with legacy creation enabled', async () => {

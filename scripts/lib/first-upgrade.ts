@@ -39,8 +39,8 @@ export const upgradePlanSchema = z.strictObject({
   }),
   migrations: z.strictObject({
     journalSha: hash,
-    hashes: z.array(hash).length(18),
-    beforeCount: z.number().int().min(0).max(18),
+    hashes: z.array(hash).length(19),
+    beforeCount: z.number().int().min(0).max(19),
     beforeCatalog: hash,
     afterCatalog: hash,
   }),
@@ -51,7 +51,7 @@ export const upgradePlanSchema = z.strictObject({
     frozenStateSha: hash,
     completedAt: z.iso.datetime(),
     database: role,
-    journalCount: z.number().int().min(0).max(18),
+    journalCount: z.number().int().min(0).max(19),
     catalogSha: hash,
     scopes: z.tuple([z.literal('database'), z.literal('roles'), z.literal('key-references')]),
     keyReferencesSha: hash,
@@ -121,7 +121,7 @@ export async function migrationBundle(folder: string) {
             tag: z.string().regex(/^\d{4}_[a-z0-9_]+$/),
           }),
         )
-        .length(18),
+        .length(19),
     })
     .parse(JSON.parse(journal.toString()))
   const migrations = []
@@ -169,7 +169,7 @@ async function checkJournal(client: Client, bundle: MigrationBundle, expected: n
   const rows = exists
     ? (
         await client.query(
-          'SELECT hash,created_at FROM drizzle.__drizzle_migrations ORDER BY id LIMIT 18',
+          'SELECT hash,created_at FROM drizzle.__drizzle_migrations ORDER BY id LIMIT 20',
         )
       ).rows
     : []
@@ -336,7 +336,7 @@ export async function executeMigration(options: {
         [m.hash, m.when],
       )
     }
-    await checkJournal(client, b, 18)
+    await checkJournal(client, b, 19)
     if ((await catalogDigest(client)) !== p.migrations.afterCatalog)
       throw new Error('Post-migration schema differs from approved reference')
     await assertFenced(client, p)
@@ -347,7 +347,7 @@ export async function executeMigration(options: {
     validatePlan(p)
     await client.query('COMMIT')
     transaction = false
-    return { status: 'PASS' as const, applied: 18 - p.migrations.beforeCount, journalCount: 18 }
+    return { status: 'PASS' as const, applied: 19 - p.migrations.beforeCount, journalCount: 19 }
   } catch (error) {
     if (transaction) await client.query('ROLLBACK').catch(() => undefined)
     // Caller must re-inspect metadata using a new connection. Never restore or reopen automatically.
@@ -439,7 +439,7 @@ export async function authorizeFirstOpen(
         b.migrations.some((m, i) => m.hash !== p.migrations.hashes[i])
       )
         throw new Error('Approved bundle mismatch')
-      await checkJournal(client, b, 18)
+      await checkJournal(client, b, 19)
       if ((await catalogDigest(client)) !== p.migrations.afterCatalog)
         throw new Error('Final schema changed')
       await client.query('ROLLBACK')
